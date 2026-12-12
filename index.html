@@ -254,8 +254,7 @@
     <div class="legend">
       <span><i style="border-color:var(--cyan)"></i>基准外推</span>
       <span><i style="border-color:#79839a;border-top-style:dashed"></i>仅已发生事件</span>
-      <span><i style="border-color:#2a6d68"></i>95% 置信带（倍增 CI）</span>
-      <span><i style="border-color:#3d8f86;border-top-style:dotted"></i>蒙特卡洛带 p10–p90（CI + 事件倍率抖动）</span>
+      <span><i style="border-color:#3d8f86;border-top-style:dotted"></i>蒙特卡洛带 p10–p90（LN 倍增 CI + 事件倍率/日期抖动 · LHS 240 样本）</span>
       <span><i style="border-color:var(--amber);border-top-style:dashed"></i>能力阈值</span>
       <span><i style="border-color:var(--violet)"></i>顶部紫点 = 事件时点（悬停看名称）</span>
     </div>
@@ -694,6 +693,7 @@ const DEFAULTS = {
     entryDate0:"2026-06-30", entryGap0:-19, entrySlope:-7.2,
     adoptionDate0:"2026-09-06", adoption0:23.8, adoptionL:70, adoptionR:0.497,
     capexDate0:"2026-12-31", capex0:740, capexGrowth:1.9,
+    laborFloor:34, entryFloor:-85,
     judgmentAuto:18, autonomyShare:0,
     researchShift:0
   },
@@ -804,6 +804,32 @@ const logit=p=>Math.log(p/(1-p));
 const invlogit=z=>1/(1+Math.exp(-z));
 const months=(a,b)=>(b-a)/DAY/30.44;
 const years=(a,b)=>(b-a)/DAY/365.25;
+/* 线性插值分位数（type-7）：替换各处最近邻实现，p50 对离散数组不再跳变 */
+function quantile(arr,p){
+  if(!arr||!arr.length) return null;
+  const a=arr.slice().sort((x,y)=>x-y);
+  const pos=(a.length-1)*p, lo=Math.floor(pos), hi=Math.ceil(pos);
+  return a[lo]+(a[hi]-a[lo])*(pos-lo);
+}
+/* 正态分布分位数（Acklam 有理逼近，|err|<1.15e-9）：LHS 蒙特卡洛用 */
+function normInv(p){
+  p=clamp(p,1e-15,1-1e-15);
+  const a=[-39.6968302866538,220.946098424521,-275.928510446969,138.357751867269,-30.6647980661472,2.50662827745924];
+  const b=[-54.4760987982241,161.585836858041,-155.698979859887,66.8013118877197,-13.2806815528857];
+  const c=[-0.00778489400243029,-0.322396458041136,-2.40075827716184,-2.54973253934373,4.37466414146497,2.93816398269878];
+  const d=[0.00778469570904146,0.3224671290700398,2.445134137142996,3.754408661907416];
+  const pl=0.02425;
+  if(p<pl){
+    const q=Math.sqrt(-2*Math.log(p));
+    return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+  }
+  if(p<=1-pl){
+    const q=p-0.5, r=q*q;
+    return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+  }
+  const q=Math.sqrt(-2*Math.log(1-p));
+  return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+}
 function fmtDate(dt){ if(!(dt instanceof Date)||isNaN(dt)) return "—"; return dt.getUTCFullYear()+"-"+(dt.getUTCMonth()+1<10?"0":"")+(dt.getUTCMonth()+1); }
 function fmtHours(h){
   if(h<1) return (h*60).toFixed(0)+" 分钟";
@@ -829,11 +855,12 @@ function evActive(e){
   if(e.status==="assumed" && !includeAssumed) return false;
   return true;
 }
-function eventsFor(target, after){
-  const key=target+"|"+includeAssumed;
+function eventsFor(target, after, incl){
+  if(incl===undefined) incl=includeAssumed;
+  const key=target+"|"+incl;
   let list=_evCache.get(key);
   if(!list){
-    list=M.events.filter(e=>e.target===target && evActive(e))
+    list=M.events.filter(e=>e.target===target && (incl?evActive(e):e.enabled&&e.status==="fact"))
       .map(e=>({t:effDate(e), mult:e.mult})).sort((a,b)=>a.t-b.t);
     _evCache.set(key,list);
   }
@@ -843,11 +870,11 @@ function eventsFor(target, after){
 /* ============================================================
    3. 单指标模型
    ============================================================ */
-function capDoublings(t){
+function capDoublings(t, incl){
   const p=P(), a=d(p.anchorDate);
   if(t<=a) return (t-a)/DAY/p.doubleDays;
   let cur=a, speed=1, acc=0;
-  for(const e of eventsFor("capability", a)){
+  for(const e of eventsFor("capability", a, incl)){
     if(e.t>=t) break;
     acc += ((e.t-cur)/DAY)/p.doubleDays*speed;
     cur=e.t; speed*=e.mult;
@@ -856,27 +883,20 @@ function capDoublings(t){
   return acc;
 }
 function T50(t){ return P().anchorHours*Math.pow(2,capDoublings(t)); }
-function T50Facts(t){ const w=includeAssumed; includeAssumed=false; const v=T50(t); includeAssumed=w; return v; }
-function T50band(t,factor){
-  const p=P(), a=d(p.anchorDate);
-  let cur=a, speed=1, acc=0;
-  for(const e of eventsFor("capability", a)){
-    if(e.t>=t) break;
-    acc += ((e.t-cur)/DAY)/(p.doubleDays*factor)*speed;
-    cur=e.t; speed*=e.mult;
-  }
-  acc += ((t-cur)/DAY)/(p.doubleDays*factor)*speed;
-  return p.anchorHours*Math.pow(2,acc);
-}
+function T50Facts(t){ return P().anchorHours*Math.pow(2,capDoublings(t,false)); }
+/* 闭式逆运算：capDoublings 对 t 分段线性，逐段解析求根，替代逐次二分（80×T50 → O(事件数)）。
+   精确到浮点（自检测试里与细网格二分互验）。 */
 function dateAtHours(h){
   const p=P(), a=d(p.anchorDate);
-  let lo=-4000, hi=365*80;
-  while(T50(new Date(a.getTime()+hi*DAY))<h && hi<365*200) hi*=1.5;
-  for(let i=0;i<80;i++){
-    const mid=(lo+hi)/2;
-    if(T50(new Date(a.getTime()+mid*DAY))>=h) hi=mid; else lo=mid;
+  const need=Math.log2(h/p.anchorHours);
+  if(need<=0) return new Date(a.getTime()+need*p.doubleDays*DAY);
+  let cur=a, speed=1, left=need;
+  for(const e of eventsFor("capability", a, true)){
+    const segD=((e.t-cur)/DAY)/p.doubleDays*speed;
+    if(segD>=left) return new Date(cur.getTime()+left/speed*p.doubleDays*DAY);
+    left-=segD; cur=e.t; speed*=e.mult;
   }
-  return new Date(a.getTime()+hi*DAY);
+  return new Date(cur.getTime()+left/speed*p.doubleDays*DAY);
 }
 function rsiP(t){
   const p=P(), t0=d(p.rsiDate0);
@@ -889,23 +909,38 @@ function rsiP(t){
   acc+=slope*months(cur,t);
   return invlogit(logit(p.rsiP0)+acc);
 }
+/* 闭式逆运算：logit 对 t 分段线性（months 为日历日的线性函数），逐段解析求根 */
 function dateAtRsi(target){
-  const p=P();
-  let lo=yearOf(d(p.rsiDate0)), hi=lo+30;
-  for(let i=0;i<60;i++){ const m=(lo+hi)/2; if(rsiP(dateOfYear(m))>=target) hi=m; else lo=m; }
-  return dateOfYear(hi);
+  const p=P(), t0=d(p.rsiDate0);
+  const need=logit(target)-logit(p.rsiP0);
+  if(need<=0) return new Date(t0.getTime());
+  let cur=t0, slope=p.rsiSlope, left=need;
+  for(const e of eventsFor("rsi", t0)){
+    const seg=slope*months(cur,e.t);
+    if(seg>=left) return new Date(cur.getTime()+left/slope*30.44*DAY);
+    left-=seg; cur=e.t; slope*=e.mult;
+  }
+  return new Date(cur.getTime()+left/slope*30.44*DAY);
 }
+/* 软饱和外推：保锚点值与初始斜率（切线匹配），长期趋近 floor 而不是线性穿地。
+   LS(t) = LS0 − D·(1−e^(−acc/D))，D = LS0 − floor；acc 为事件调制下的线性累计。 */
 function laborShare(t){
   const p=P(), t0=d(p.laborDate0);
-  let cur=t0, slope=p.laborSlope, v=p.laborShare0;
+  let cur=t0, slope=p.laborSlope, acc=0;
   for(const e of eventsFor("labor", t0)){
     if(t<=e.t) break;
-    v+=slope*years(cur,e.t); cur=e.t; slope*=1-1/e.mult;
+    acc+=(-slope)*years(cur,e.t); cur=e.t; slope*=1-1/e.mult;
   }
-  if(t>cur) v+=slope*years(cur,t);
-  return clamp(v,20,90);
+  if(t>cur) acc+=(-slope)*years(cur,t);
+  const D=Math.max(1,p.laborShare0-p.laborFloor);
+  return clamp(p.laborShare0-D*(1-Math.exp(-Math.max(acc,0)/D)),20,90);
 }
-function entryGap(t){ const p=P(); return clamp(p.entryGap0+p.entrySlope*years(d(p.entryDate0),t),-95,0); }
+/* 软饱和：gap(t) = gap0 − D·(1−e^(−|slope|·年/D))，D = gap0 − entryFloor */
+function entryGap(t){
+  const p=P(), acc=(-p.entrySlope)*Math.max(0,years(d(p.entryDate0),t));
+  const D=Math.max(1,p.entryGap0-p.entryFloor);
+  return clamp(p.entryGap0-D*(1-Math.exp(-acc/D)),-95,0);
+}
 function adoption(t){
   const p=P(), t0=d(p.adoptionDate0);
   if(t<=t0) return p.adoption0;
@@ -971,24 +1006,35 @@ function judge(){
    5. 联合模型（系统动力学）
    ============================================================ */
 /* 单位约定：所有速率常数为「每月」速率；rk4Step 的 dt 单位为月；
-   yr（用于 jointBoost 事件窗口）单位为年。基线 cg=0.050/月 ≈ ×4.0/年，
+   yr（用于事件窗口）单位为年。基线 cg=0.050/月 ≈ ×4.0/年，
    与 METR 实测 110 天倍增（×3.3/年）同数量级，经 Epoch 分解交叉验证。 */
-function jointBoost(yr){
-  let c=0,r=0;
+/* 事件注入 boost：假设事件在 [事件年, 事件年+2.5) 窗口内给速率加常数增量。
+   预计算成断点表（分段常数），求导时查表而非扫事件数组——RK4 内层热路径 O(1)。 */
+function makeBoostTable(){
+  const segs=[];
   for(const e of M.events){
     if(e.status!=="assumed"||!evActive(e)) continue;
     const ey=yearOf(effDate(e));
-    if(yr>=ey && yr<ey+2.5){
-      if(e.target==="capability") c+=(e.mult-1)*0.018;
-      if(e.target==="rsi") r+=(e.mult-1)*0.0022;
-    }
+    const c=e.target==="capability"?(e.mult-1)*0.018:0;
+    const r=e.target==="rsi"?(e.mult-1)*0.0022:0;
+    if(!c&&!r) continue;
+    segs.push({t0:ey,t1:ey+2.5,c,r});
   }
-  return {c,r};
+  segs.sort((x,y)=>x.t0-y.t0);
+  const bpSet=new Set(); segs.forEach(s=>{bpSet.add(s.t0);bpSet.add(s.t1);});
+  const bp=[...bpSet].sort((a,b)=>a-b);
+  const val=bp.map(t=>{
+    let c=0,r=0;
+    for(const s of segs) if(t>=s.t0&&t<s.t1){c+=s.c;r+=s.r;}
+    return {c,r};
+  });
+  /* 前导零段：首个事件窗口之前（2024 起）boost 为 0，指针从 bi=0 出发即正确 */
+  if(bp.length===0||bp[0]>2024){ bp.unshift(2024); val.unshift({c:0,r:0}); }
+  return {bp,val};
 }
-/* RK4 求解器：状态向量 [C,V,R,L,E,P,G] */
-function jointDeriv(s, yr, coef){
+/* RK4 求解器：状态向量 [C,V,R,L,E,P,G]，b 为当前 boost 段 */
+function jointDeriv(s, yr, coef, b){
   const C=s[0], V=s[1], R=s[2], L=s[3], E=s[4], Pp=s[5], G=s[6];
-  const b=jointBoost(yr);
   const cg=0.050+coef.a*R+coef.b*V;
   const shock=Math.pow(Math.max(cg,1e-6)/0.0806,0.5);
   return [
@@ -1001,46 +1047,79 @@ function jointDeriv(s, yr, coef){
     0.04*Math.max(0,Pp-0.5)*(1-G)-0.008*G
   ];
 }
-function rk4Step(s, yr, dt, coef){
+function rk4Step(s, yr, dt, coef, b){
   const midYr=dt/24;   // dt 是月，中点 = dt/2 月 = dt/24 年
-  const k1=jointDeriv(s,yr,coef);
+  const k1=jointDeriv(s,yr,coef,b);
   const s2=s.map((v,i)=>v+dt/2*k1[i]);
-  const k2=jointDeriv(s2,yr+midYr,coef);
+  const k2=jointDeriv(s2,yr+midYr,coef,b);
   const s3=s.map((v,i)=>v+dt/2*k2[i]);
-  const k3=jointDeriv(s3,yr+midYr,coef);
+  const k3=jointDeriv(s3,yr+midYr,coef,b);
   const s4=s.map((v,i)=>v+dt*k3[i]);
-  const k4=jointDeriv(s4,yr+dt/12,coef);
+  const k4=jointDeriv(s4,yr+dt/12,coef,b);
   return s.map((v,i)=>v+dt/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));
 }
-function runSim(C0, coef){
-  const DT=0.25;               // 一个月 4 步
-  const SUB=Math.round(1/DT);  // 4
-  const months=(2050-2024)*12;
+/* 自适应步长控制：整步 vs 两个半步的 Richardson 误差估计，
+   相对容差 1e-6（配合各分量尺度），放大系数到极端值时自动细化。 */
+const RK_TOL=1e-6, RK_HMIN=0.02;
+function rk4StepErr(s, yr, dt, coef, b){
+  const s1=rk4Step(s,yr,dt,coef,b);
+  const h=rk4Step(s,yr,dt/2,coef,b);
+  const s2=rk4Step(h,yr+dt/24,dt/2,coef,b);
+  let err=0;
+  for(let i=0;i<7;i++){
+    const sc=1e-6+1e-4*Math.max(Math.abs(s[i]),Math.abs(s2[i]));
+    err=Math.max(err,Math.abs(s1[i]-s2[i])/sc);
+  }
+  return {s1,s2,err};
+}
+/* runSim：自适应 RK4，输出仍按月网格；opts.hmax 可强制小步长（测试用） */
+function runSim(C0, coef, opts){
+  opts=opts||{};
+  const bt=makeBoostTable();
+  const hmax=opts.hmax||1;
+  const monthsN=(2050-2024)*12;
   let s=[C0,0.18,0.10,51.5,-15,0.12,0.04];
-  const arr=[];
-  for(let m=0;m<months;m++){
-    const yr=2024+m/12;
-    for(let k=0;k<SUB;k++){
-      s=rk4Step(s, yr+k*DT/12, DT, coef);
-      s[0]=Math.min(s[0],7.2);
-      s[1]=clamp(s[1],0,1); s[2]=clamp(s[2],0,1);
-      s[3]=clamp(s[3],30,75); s[4]=clamp(s[4],-70,0);
-      s[5]=clamp(s[5],0,1); s[6]=clamp(s[6],0,1);
+  const arr=[]; let tyr=2024, bi=0;
+  for(let m=0;m<monthsN;m++){
+    const yEnd=2024+(m+1)/12;
+    let h=hmax;
+    while(tyr<yEnd-1e-9){
+      while(bi+1<bt.bp.length&&bt.bp[bi+1]<=tyr) bi++;
+      const b=bt.val[bi];
+      h=Math.min(h,(yEnd-tyr)*12);
+      const r=rk4StepErr(s,tyr,h,coef,b);
+      if(r.err<=RK_TOL||h<=RK_HMIN){ s=r.s2; tyr+=h/12; h=Math.min(hmax,h*2); }
+      else h*=0.5;
     }
-    arr.push({yr:2024+(m+1)/12, C:s[0], V:s[1], R:s[2], L:s[3], E:s[4], P:s[5], G:s[6], K:2.35+0.5*(s[0]+1.37)});
+    s[0]=Math.min(s[0],7.2);
+    s[1]=clamp(s[1],0,1); s[2]=clamp(s[2],0,1);
+    s[3]=clamp(s[3],30,75); s[4]=clamp(s[4],-70,0);
+    s[5]=clamp(s[5],0,1); s[6]=clamp(s[6],0,1);
+    arr.push({yr:yEnd, C:s[0], V:s[1], R:s[2], L:s[3], E:s[4], P:s[5], G:s[6], K:2.35+0.5*(s[0]+1.37)});
   }
   return arr;
 }
+/* jointSim：割线法求 C0 使锚点日 C 恰等于 log10(anchorHours)（4 次迭代，残差 <1e-8），
+   替代旧的单次线性偏移近似。结果整体缓存。 */
 function jointSim(){
-  if(_jointCache) return _jointCache;   // markDirty() 时失效
+  if(_jointCache) return _jointCache;
   const coef=M.coupling;
-  let arr=runSim(-1.37,coef);
   const target=Math.log10(P().anchorHours);
-  const idx=Math.min(arr.length-1,Math.round((2026+10.7/12-2024)*12));
-  const diff=target-arr[idx].C;
-  arr=runSim(-1.37+diff,coef);
-  _jointCache=arr;
-  return arr;
+  const idx=Math.min(311,Math.round((2026+10.7/12-2024)*12));
+  const F=c0=>runSim(c0,coef)[idx].C-target;
+  let cBest=-1.37, fBest=F(cBest);
+  if(Math.abs(fBest)>1e-9){
+    let c0=cBest, f0=fBest;
+    let c1=c0+0.1, f1=F(c1);
+    for(let k=0;k<4;k++){
+      const c2=c1-f1*(c1-c0)/(f1-f0);
+      c0=c1; f0=f1; c1=c2; f1=F(c1);
+      if(Math.abs(f1)<1e-9) break;
+    }
+    cBest=c1;
+  }
+  _jointCache=runSim(cBest,coef);
+  return _jointCache;
 }
 
 /* ============================================================
@@ -1063,41 +1142,79 @@ function setupCanvas(cv, cssH){
 }
 const THRESH=[{h:8,label:"1 天"},{h:40,label:"1 周"},{h:200,label:"1 个月"},{h:2000,label:"1 年"},{h:20000,label:"10 年"},{h:100000,label:"100 年"}];
 
-/* 参数级蒙特卡洛带：倍增天数取 CI 均匀分布，假设事件倍率 ×U(0.85,1.2)，
-   240 个样本取 p10–p90。结果按 markDirty 缓存，只在参数变化时重算。 */
+/* 参数级蒙特卡洛（LHS 分层 + 对数正态，N=240，种子固定可复现）：
+   - 倍增天数 ~LN(median=doubleDays, σ)：σ 由 METR CI 74–150 天换算 = ln(150/74)/3.92
+   - 假设事件倍率 ×LN(1, σ=0.12)
+   - 假设事件日期整体平移 ~N(0, σ=6 月)：早到/晚到是同一个「我们猜错了节奏」因子，
+     保持事件间相关，比独立抖动更诚实
+   - 输出：逐网格分位带（画图）+ 逐样本穿越日期分布（mcCross，log 线性内插到亚网格精度） */
+const MC_N=240, MC_SEED=20261210;
+const MC_DD_SIGMA=Math.log(150/74)/(2*1.959964);
+const MC_MULT_SIGMA=0.12, MC_DATE_SIGMA_MO=6;
 function mcBand(){
   if(_mcBand) return _mcBand;
-  const N=240, rnd=mulberry32(20261210);
+  const N=MC_N, rnd=mulberry32(MC_SEED);
   const p=P(), a=d(p.anchorDate), anchorYr=yearOf(a);
-  const evs=M.events.filter(e=>evActive(e)&&e.target==="capability"&&effDate(e)>a)
-    .map(e=>({y:yearOf(effDate(e)), m:e.mult, fact:e.status!=="assumed"}))
-    .sort((x,y)=>x.y-y.y);
+  const baseLog=Math.log10(p.anchorHours);
+  /* LHS：每维把 [0,1) 分成 N 层，层内均匀 + 随机置换（各维独立分层） */
+  const lhs=()=>{ const u=new Array(N); for(let i=0;i<N;i++) u[i]=(i+rnd())/N;
+    for(let i=N-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); const t=u[i]; u[i]=u[j]; u[j]=t; } return u; };
+  const uDD=lhs(), uM=lhs(), uD=lhs();
+  const facts=M.events.filter(e=>evActive(e)&&e.target==="capability"&&e.status!=="assumed")
+    .map(e=>({y:yearOf(effDate(e)), m:e.mult}));
+  const assumed=M.events.filter(e=>evActive(e)&&e.target==="capability"&&e.status==="assumed")
+    .map(e=>({y:yearOf(effDate(e)), m:e.mult}));
   const grid=[]; for(let y=2024;y<=2036.0001;y+=0.25) grid.push(y);
-  const per=grid.map(()=>[]);
+  const log10_2=Math.log10(2);
+  const vals=[]; const ddys=[];
   for(let i=0;i<N;i++){
-    const ddY=p.doubleDays*(0.67+0.69*rnd())/365.25;  // 倍增天数 → 年
-    const je=evs.map(e=>({y:e.y, m:e.m*(e.fact?1:(0.85+0.35*rnd()))}));
+    const ddY=p.doubleDays*Math.exp(normInv(uDD[i])*MC_DD_SIGMA)/365.25;
+    const dJit=normInv(uD[i])*MC_DATE_SIGMA_MO/12;   // 年
+    const je=facts.concat(assumed.map(e=>({
+      y:Math.max(e.y+dJit,anchorYr),
+      m:e.m*Math.exp(normInv(uM[i])*MC_MULT_SIGMA)
+    }))).sort((x,y)=>x.y-y.y);
     let cur=anchorYr, speed=1, acc=0, ei=0;
-    grid.forEach((y,gi)=>{
-      /* 锚点前：与 capDoublings 一致，按负倍增直接回插 */
-      if(y<=anchorYr){ per[gi].push(Math.log10(p.anchorHours)+(y-anchorYr)/ddY*Math.log10(2)); return; }
-      while(ei<je.length && je[ei].y<y){ acc+=((je[ei].y-cur)/ddY)*speed; cur=je[ei].y; speed*=je[ei].m; ei++; }
-      per[gi].push(Math.log10(p.anchorHours)+ (acc+((y-cur)/ddY)*speed)*Math.log10(2));
-    });
+    const row=[];
+    for(const y of grid){
+      if(y<=anchorYr){ row.push(baseLog+(y-anchorYr)/ddY*log10_2); continue; }
+      while(ei<je.length&&je[ei].y<y){ acc+=((je[ei].y-cur)/ddY)*speed; cur=je[ei].y; speed*=je[ei].m; ei++; }
+      row.push(baseLog+(acc+((y-cur)/ddY)*speed)*log10_2);
+    }
+    vals.push(row); ddys.push(ddY);
   }
-  const q=(arr,frac)=>{ const b=arr.slice().sort((x,y)=>x-y); return b[Math.floor(frac*(b.length-1))]; };
+  const per=grid.map((_,gi)=>vals.map(r=>r[gi]));
   _mcBand={
-    grid,
-    p10:per.map(v=>Math.pow(10,q(v,0.10))),
-    p50:per.map(v=>Math.pow(10,q(v,0.50))),
-    p90:per.map(v=>Math.pow(10,q(v,0.90)))
+    grid, samples:vals, ddys, uDD, anchorYr, baseLog,
+    p10:per.map(v=>quantile(v,0.10)),
+    p50:per.map(v=>quantile(v,0.50)),
+    p90:per.map(v=>quantile(v,0.90))
   };
   return _mcBand;
 }
+/* 逐样本穿越日期分布：log10 空间线性内插到亚网格精度；锚点前的阈值解析回推 */
 function mcCross(h){
-  const b=mcBand();
-  const f=arr=>{ for(let i=0;i<b.grid.length;i++) if(arr[i]>=h) return b.grid[i]; return null; };
-  return {p10:f(b.p10), p50:f(b.p50), p90:f(b.p90)};
+  const mb=mcBand();
+  const targetLog=Math.log10(h), anchorYr=mb.anchorYr, baseLog=mb.baseLog;
+  const xs=[];
+  for(let i=0;i<mb.samples.length;i++){
+    const row=mb.samples[i];
+    if(h<=P().anchorHours){           // 锚点前：解析逆
+      const ddY=mb.ddys[i];
+      xs.push(anchorYr-ddY*Math.log2(P().anchorHours/h));
+      continue;
+    }
+    if(row[row.length-1]<targetLog) continue;
+    let yi=1;
+    while(yi<row.length&&!(mb.grid[yi]>anchorYr&&row[yi]>=targetLog)) yi++;
+    if(yi>=row.length) continue;
+    let y0=mb.grid[yi-1], v0=row[yi-1];
+    if(y0<anchorYr){ y0=anchorYr; v0=baseLog; }   // 左括点落在锚点前 → 用锚点
+    const y1=mb.grid[yi];
+    const frac=(targetLog-v0)/Math.max(row[yi]-v0,1e-12);
+    xs.push(y0+(y1-y0)*Math.min(Math.max(frac,0),1));
+  }
+  return {p10:quantile(xs,0.10), p50:quantile(xs,0.50), p90:quantile(xs,0.90), n:xs.length};
 }
 
 function drawMain(){
@@ -1149,40 +1266,35 @@ function drawMain(){
   const pts=[],fpts=[];
   for(let y=x0;y<=x1;y+=0.05){
     const dt=dateOfYear(y);
-    pts.push({x:X(y),lo:Y(T50band(dt,1.36)),hi:Y(T50band(dt,0.673)),v:Y(T50(dt))});
+    pts.push({x:X(y),v:Y(T50(dt))});
     fpts.push({x:X(y),v:Y(T50Facts(dt))});
   }
 
-  // 蒙特卡洛带（参数级不确定性，画在最底层）
+  // 蒙特卡洛带（参数级不确定性：LN 倍增 CI + 事件倍率/日期抖动，画在最底层）
   const mb=mcBand();
   const up=[],dn=[];
   mb.grid.forEach((yr,i)=>{
     if(yr<x0||yr>x1) return;
-    up.push({x:X(yr),y:Y(mb.p90[i])});
-    dn.push({x:X(yr),y:Y(mb.p10[i])});
+    up.push({x:X(yr),y:Y(Math.pow(10,mb.p90[i]))});
+    dn.push({x:X(yr),y:Y(Math.pow(10,mb.p10[i]))});
   });
   if(up.length>1){
     ctx.beginPath();
     up.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
     for(let i=dn.length-1;i>=0;i--) ctx.lineTo(dn[i].x,dn[i].y);
     ctx.closePath();
-    ctx.fillStyle="rgba(79,209,197,0.05)"; ctx.fill();
+    const grad=ctx.createLinearGradient(0,pad.t,0,H-pad.b);
+    grad.addColorStop(0,"rgba(79,209,197,0.05)"); grad.addColorStop(1,"rgba(79,209,197,0.13)");
+    ctx.fillStyle=grad; ctx.fill();
     ctx.strokeStyle="#2f7f78"; ctx.lineWidth=1; ctx.setLineDash([2,4]); ctx.stroke(); ctx.setLineDash([]);
   }
-
-  ctx.beginPath();
-  pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.hi):ctx.moveTo(p.x,p.hi));
-  for(let i=pts.length-1;i>=0;i--) ctx.lineTo(pts[i].x,pts[i].lo);
-  ctx.closePath();
-  const grad=ctx.createLinearGradient(0,pad.t,0,H-pad.b);
-  grad.addColorStop(0,"rgba(79,209,197,0.04)"); grad.addColorStop(1,"rgba(79,209,197,0.13)");
-  ctx.fillStyle=grad; ctx.fill();
 
   if(includeAssumed){
     ctx.beginPath(); fpts.forEach((p,i)=>i?ctx.lineTo(p.x,p.v):ctx.moveTo(p.x,p.v));
     ctx.strokeStyle="#79839a"; ctx.lineWidth=1.4; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
   }
-  ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.v):ctx.moveTo(p.x,p.v));
+  ctx.beginPath();
+  pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.v):ctx.moveTo(p.x,p.v));
   ctx.strokeStyle="#4fd1c5"; ctx.lineWidth=2.2; ctx.stroke();
 
   ctx.fillStyle="#b794f4"; ctx.font="9px "+getComputedStyle(document.body).fontFamily;
@@ -1303,9 +1415,10 @@ function renderKPI(){
   document.getElementById("k-t50n").textContent="≈ "+(cur/8).toFixed(1)+" 个工作日 · "+fmtDate(now);
   document.getElementById("k-200").textContent=fmtDate(dateAtHours(200));
   const mc=mcCross(200);
-  const mcLo=mc.p90&&mc.p10?Math.min(mc.p10,mc.p90):null, mcHi=mc.p90&&mc.p10?Math.max(mc.p10,mc.p90):null;
+  const lo=mc.n?Math.min(mc.p10,mc.p90):null, hi=mc.n?Math.max(mc.p10,mc.p90):null;
   document.getElementById("k-200n").textContent=
-    "≈ 一个月的全职工作 · MC 带内 "+(mcLo?fmtDate(dateOfYear(mcLo)):"—")+" – "+(mcHi?fmtDate(dateOfYear(mcHi)):"—");
+    "≈ 一个月的全职工作 · MC 中位 "+(mc.p50?fmtDate(dateOfYear(mc.p50)):"—")+
+    " · 80% 区间 "+(lo?fmtDate(dateOfYear(lo)):"—")+" – "+(hi?fmtDate(dateOfYear(hi)):"—");
   const res=M.events.find(e=>e.id==="a1")||M.events.find(e=>e.tag==="RSI"&&e.status==="assumed");
   document.getElementById("k-res").textContent=res?fmtDate(effDate(res)):"—";
   const ls=laborShare(now);
@@ -1624,21 +1737,26 @@ function gateFail(id,gates){
   for(const g in EXCL){ if(EXCL[g].includes(id)&&gates[g]!==id) return true; }
   return false;
 }
+/* 前置就绪时间（硬依赖取 max + LAG；形态影响分支对就绪时间做加性偏移）。
+   simOnce 与确定性视图共用，避免两份实现漂移。 */
+function readyTime(id,t){
+  let ready=-Infinity;
+  for(const p of parentsOf(id)){
+    if(!isFinite(t[p])) return null;
+    ready=Math.max(ready,t[p]+(LAG[p+">"+id]||0));
+  }
+  for(const [a,b] of MOD){
+    if(b===id&&isFinite(t[a])) ready+=(LAG[a+">"+b]||0);
+  }
+  return ready;
+}
 function simOnce(rnd,gates){
   const t={}; t.s0=yearsOf(BY_ID.s0)[0];
   for(const id of SIM_ORDER){
     if(id==="s0") continue;
     if(gateFail(id,gates)){ t[id]=Infinity; continue; }
-    let ready=-Infinity, ok=true;
-    for(const p of parentsOf(id)){
-      if(!isFinite(t[p])){ ok=false; break; }
-      ready=Math.max(ready,t[p]+(LAG[p+">"+id]||0));
-    }
-    if(!ok){ t[id]=Infinity; continue; }
-    for(const [a,b] of MOD){
-      if(b!==id) continue;
-      if(isFinite(t[a])) ready+=(LAG[a+">"+b]||0);
-    }
+    let ready=readyTime(id,t);
+    if(ready===null){ t[id]=Infinity; continue; }
     if(ready===-Infinity) ready=yearsOf(BY_ID[id])[0];
     const n=BY_ID[id];
     const sg={cap:0.16,org:0.2,inst:0.3,dead:0.1}[n.track]||0.2;
@@ -1660,22 +1778,6 @@ function simCritical(t){
     cur=best;
   }
   return path;
-}
-function detTimes(shift){
-  const gates={F1:"f1a",F2:M.flags.responsibilityInsurance?"f2a":"f2b",F3:M.flags.publicComputeFunds>=3?"f3a":"f3b",F4:M.flags.redistributionActive?"f4a":"f4b"};
-  const t={};
-  for(const id of SIM_ORDER){
-    if(gateFail(id,gates)){ t[id]=Infinity; continue; }
-    let ready=-Infinity, ok=true;
-    for(const p of parentsOf(id)){ if(!isFinite(t[p])){ok=false;break;} ready=Math.max(ready,t[p]+(LAG[p+">"+id]||0)); }
-    if(!ok){ t[id]=Infinity; continue; }
-    for(const [a,b] of MOD){ if(b!==id)continue; if(isFinite(t[a])) ready=Math.max(ready,t[a]+(LAG[a+">"+b]||0)); }
-    if(ready===-Infinity) ready=0;
-    let base=yearsOf(BY_ID[id])[0];
-    if(shift&&shift.id===id) base+=shift.d;
-    t[id]=Math.max(base,ready);
-  }
-  return t;
 }
 function s5Of(t){ return isFinite(t.s5)?t.s5:null; }
 function runTreeSim(N){
@@ -1703,9 +1805,8 @@ function runTreeSim(N){
     }
     if(btn&&r<N){ btn.textContent="运行中… "+Math.round(r/N*100)+"%"; setTimeout(chunk,0); return; }
     NODES.forEach(n=>{ crit[n.id]=crit[n.id]/Math.max(1,reached)*100; });
-    const q=(a,p)=>{ if(!a.length) return null; const b=a.slice().sort((x,y)=>x-y); return b[Math.floor(p*(b.length-1))]; };
     SIM.runs=N; SIM.crit=crit; SIM.samples=samples; SIM.combos=combos;
-    SIM.s5={n:s5.length,p10:q(s5,0.1),p50:q(s5,0.5),p90:q(s5,0.9)};
+    SIM.s5={n:s5.length,p10:quantile(s5,0.1),p50:quantile(s5,0.5),p90:quantile(s5,0.9)};
     if(btn) btn.textContent="重新模拟";
     renderSim();
     if(showCrit) renderTree();
@@ -1719,18 +1820,16 @@ function renderSim(){
   const N=SIM.runs;
   const pBy=y=>SIM.samples.s5.filter(v=>v<=y).length/N;
   const topId=NODES.map(n=>n.id).sort((a,b)=>SIM.crit[b]-SIM.crit[a])[0];
-  const f1=fmt=>fmt==null?"—":fmt.toFixed(1);
-  el.innerHTML=[
+  const f1=fmt=>fmt==null?"—":fmt.toFixed(1);  el.innerHTML=[
     {l:"S5 ≤ 2045",v:(pBy(2045)*100).toFixed(0)+"%",n:"终局到达概率"},
     {l:"S5 ≤ 2050",v:(pBy(2050)*100).toFixed(0)+"%",n:"含延迟"},
     {l:"S5 中位数",v:f1(SIM.s5.p50),n:"p10–p90 "+f1(SIM.s5.p10)+"–"+f1(SIM.s5.p90)},
     {l:"头号瓶颈",v:BY_ID[topId].name.join(""),n:SIM.crit[topId].toFixed(0)+"% 时间占比"}
   ].map(k=>'<div class="card kpi" style="padding:12px"><div class="lab">'+k.l+'</div><div class="val" style="font-size:20px">'+k.v+'</div><div class="note">'+k.n+'</div></div>').join("");
 
-  const q=(a,p)=>{ if(!a.length)return null; const b=a.slice().sort((x,y)=>x-y); return b[Math.floor(p*(b.length-1))]; };
   const rows=NODES.map(n=>{
     const s=SIM.samples[n.id];
-    return {id:n.id,name:n.name.join(""),crit:SIM.crit[n.id]/100,p10:q(s,0.1),p50:q(s,0.5),p90:q(s,0.9),p:s.length/N,dur:BASE_DUR[n.id]};
+    return {id:n.id,name:n.name.join(""),crit:SIM.crit[n.id]/100,p10:quantile(s,0.1),p50:quantile(s,0.5),p90:quantile(s,0.9),p:s.length/N,dur:BASE_DUR[n.id]};
   }).sort((a,b)=>b.crit-a.crit).slice(0,10);
   document.getElementById("simTable").innerHTML=
     '<div style="display:grid;grid-template-columns:1fr 52px 96px 46px 46px;gap:6px;font-size:10.5px;color:var(--dim);padding-bottom:5px;border-bottom:1px solid #1b2232">'+
@@ -1861,8 +1960,8 @@ function metricCards(){
     {id:"A2",name:"训练算力",now:"9.4×10²⁶ FLOP",stars:"★★★",fit:"4.2–5×/年（倍增 5.2 月）",cross:"10²⁸ → 2028",fn:null},
     {id:"A3",name:"单位智能价格",now:"$0.40 / M tokens",stars:"★★",fit:"3 年 75×；固定能力约 50×/年",cross:"—",fn:null},
     {id:"A4",name:"企业 AI 使用率",now:adoption(now).toFixed(1)+"%",stars:"★★★",fit:"logistic，上限 "+P().adoptionL+"%",cross:"50% → "+fmtDate(ad50),fn:adoption,color:"#63b3ed"},
-    {id:"C1",name:"劳动收入份额",now:laborShare(now).toFixed(1)+"%",stars:"★★★",fit:P().laborSlope+" pp/年",cross:"2028 → "+ls28.toFixed(1)+"% ｜ 2030 → "+ls30.toFixed(1)+"%",fn:laborShare,color:"#f56565"},
-    {id:"C2",name:"22–25 岁高暴露就业缺口",now:P().entryGap0.toFixed(0)+"%",stars:"★★★",fit:P().entrySlope+" pp/年扩大",cross:"2028 → "+gap28.toFixed(0)+"% ｜ 2030 → "+gap30.toFixed(0)+"%",fn:entryGap,color:"#f6ad55",zero:0},
+    {id:"C1",name:"劳动收入份额",now:laborShare(now).toFixed(1)+"%",stars:"★★★",fit:"初始 "+P().laborSlope+" pp/年，软饱和趋近 "+P().laborFloor+"%",cross:"2028 → "+ls28.toFixed(1)+"% ｜ 2030 → "+ls30.toFixed(1)+"%",fn:laborShare,color:"#f56565"},
+    {id:"C2",name:"22–25 岁高暴露就业缺口",now:P().entryGap0.toFixed(0)+"%",stars:"★★★",fit:"初始 "+P().entrySlope+" pp/年，软饱和趋近 "+P().entryFloor+"%",cross:"2028 → "+gap28.toFixed(0)+"% ｜ 2030 → "+gap30.toFixed(0)+"%",fn:entryGap,color:"#f6ad55",zero:0},
     {id:"E1",name:"RSI 无人工研究任务率",now:(rsiP(now)*100).toFixed(0)+"%",stars:"★",fit:"logit "+P().rsiSlope+"/月（优势比 ×8.9/年）",cross:"50% → "+fmtDate(rsi50)+" ｜ 90% → "+fmtDate(rsi90),fn:t=>rsiP(t)*100,color:"#b794f4"},
     {id:"D1",name:"AI 资本开支",now:"$"+P().capex0+"B",stars:"★★",fit:P().capexGrowth+"×/年",cross:"2027 → $"+cx27.toFixed(0)+"B",fn:capex,color:"#4fd1c5",log:true},
     {id:"F1x",name:"判断自动化度",now:judgmentAuto(now).toFixed(0)+"/100",stars:"★",fit:"人工设定 + 事件倍率",cross:"35 → 收敛 ｜ 65 → 闭合",fn:judgmentAuto,color:"#f6ad55"}
@@ -2740,8 +2839,10 @@ const PARAM_DEFS=[
   {k:"anchorHours",label:"当前 T50（小时）",min:1,max:200,step:0.5,unit:"h"},
   {k:"rsiSlope",label:"RSI logit 斜率",min:0,max:0.5,step:0.005,unit:"/月"},
   {k:"rsiP0",label:"RSI 当前值",min:0.001,max:1,step:0.01,unit:"比例"},
-  {k:"laborSlope",label:"劳动份额斜率",min:-3,max:0,step:0.01,unit:"pp/年"},
-  {k:"entrySlope",label:"初级岗位缺口斜率",min:-15,max:0,step:0.1,unit:"pp/年"},
+  {k:"laborSlope",label:"劳动份额初始斜率",min:-3,max:0,step:0.01,unit:"pp/年"},
+  {k:"laborFloor",label:"劳动份额饱和下限",min:25,max:45,step:1,unit:"%"},
+  {k:"entrySlope",label:"初级岗位缺口初始斜率",min:-15,max:0,step:0.1,unit:"pp/年"},
+  {k:"entryFloor",label:"初级缺口饱和下限",min:-95,max:-40,step:1,unit:"%"},
   {k:"adoptionR",label:"采纳 logistic 率",min:0.05,max:1.2,step:0.01,unit:"/年"},
   {k:"adoptionL",label:"采纳饱和上限",min:40,max:100,step:1,unit:"%"},
   {k:"capexGrowth",label:"资本开支增速",min:1,max:3,step:0.05,unit:"×/年"},
@@ -2956,6 +3057,19 @@ function runSelfTests(){
   const ok=(name,cond,msg)=>out.push({name,pass:!!cond,msg:msg||""});
   const near=(a,b,eps)=>Math.abs(a-b)<=eps;
 
+  /* --- 数值工具 --- */
+  ok("quantile 插值（中位=[1..5]→3）", quantile([1,2,3,4,5],0.5)===3);
+  ok("quantile 插值（p25=[1..5]→2）", near(quantile([1,2,3,4,5],0.25),2,1e-12));
+  ok("normInv(0.975)≈1.959964", near(normInv(0.975),1.959964,1e-5));
+  ok("normInv 对称性", near(normInv(0.7),-normInv(0.3),1e-9));
+  {
+    /* LHS 分层性：每个十分位层恰好一个样本（±3） */
+    const mb=mcBand();
+    const counts=new Array(10).fill(0);
+    mb.uDD.forEach(u=>counts[Math.min(9,Math.floor(u*10))]++);
+    ok("LHS 分层覆盖（十分位各 ≈ N/10）", counts.every(c=>Math.abs(c-MC_N/10)<=3), counts.join("/"));
+  }
+
   /* --- 时程模型 --- */
   const now=d(P().anchorDate);
   ok("T50(锚点) = anchorHours", near(T50(now),P().anchorHours,1e-6));
@@ -2964,43 +3078,92 @@ function runSelfTests(){
   ok("T50 随时间单调不减", mono);
   [200,2000,20000].forEach(h=>{
     const dt=dateAtHours(h);
-    ok("dateAtHours("+h+") 可逆", near(T50(dt),h,h*0.02), "T50(返回值)="+T50(dt).toFixed(1)+"h");
+    ok("dateAtHours("+h+") 闭式可逆（浮点精确）", near(T50(dt),h,h*1e-9), "T50(返回值)="+T50(dt).toFixed(6)+"h");
   });
+  { /* 闭式逆 vs 细网格二分互验 */
+    const h=200, a=d(P().anchorDate);
+    let lo=0, hi=3650;
+    for(let i=0;i<80;i++){ const mid=(lo+hi)/2; if(T50(new Date(a.getTime()+mid*DAY))>=h) hi=mid; else lo=mid; }
+    const ref=yearOf(new Date(a.getTime()+hi*DAY));
+    ok("dateAtHours 与二分参考一致", near(yearOf(dateAtHours(h)),ref,1e-4), ref.toFixed(5));
+  }
+  ok("T50Facts ≤ T50", T50Facts(dateOfYear(2030))<=T50(dateOfYear(2030))+1e-9);
   const mb=mcBand();
   let bandOK=true;
   mb.grid.forEach((_,i)=>{ if(!(mb.p10[i]<=mb.p50[i]&&mb.p50[i]<=mb.p90[i])) bandOK=false; });
   ok("蒙特卡洛带 p10 ≤ p50 ≤ p90", bandOK);
-  const mc=mcCross(200);
-  ok("200h 穿越在 MC 带内", mc.p10&&mc.p90&&mc.p90<=yearOf(dateAtHours(200))+0.26&&mc.p10>=yearOf(dateAtHours(200))-0.26,
-    "p90(快)="+(mc.p90?mc.p90.toFixed(2):"—")+" p10(慢)="+(mc.p10?mc.p10.toFixed(2):"—"));
+  {
+    const mc=mcCross(200), analytic=yearOf(dateAtHours(200));
+    ok("200h 穿越：p10 ≤ p50 ≤ p90（日期升序）", mc.n>0 && mc.p10<=mc.p50 && mc.p50<=mc.p90,
+      "p10="+mc.p10.toFixed(2)+" p50="+mc.p50.toFixed(2)+" p90="+mc.p90.toFixed(2));
+    ok("200h 穿越 p50 接近解析解", Math.abs(mc.p50-analytic)<0.35, "p50="+mc.p50.toFixed(2)+" 解析="+analytic.toFixed(2));
+  }
 
   /* --- RSI / 劳动 / 反弹 --- */
   ok("rsiP ∈ (0,1)", rsiP(now)>0 && rsiP(now)<1);
   [0.5,0.9].forEach(p=>{
     const dt=dateAtRsi(p);
-    ok("dateAtRsi("+p+") 可逆", near(rsiP(dt),p,0.005), "rsiP="+rsiP(dt).toFixed(4));
+    ok("dateAtRsi("+p+") 闭式可逆（浮点精确）", near(rsiP(dt),p,1e-9), "rsiP="+rsiP(dt).toFixed(9));
   });
-  ok("laborShare 落在 [20,90]", laborShare(now)>=20 && laborShare(now)<=90);
-  ok("laborShare 2030 低于现在", laborShare(d("2030-12-31")) <= laborShare(now)+1e-9);
+  ok("laborShare 锚点附近 ≈ 观测值", near(laborShare(now),49.55,0.1), laborShare(now).toFixed(3)+"%");
+  {
+    const h1=laborShare(now), h0=laborShare(new Date(now.getTime()+30*DAY));
+    const slope=(h1-h0)*365.25/30;
+    ok("laborShare 初始斜率 ≈ laborSlope", near(slope,Math.abs(P().laborSlope),0.05), slope.toFixed(3)+" pp/年");
+  }
+  ok("laborShare 单调下降", laborShare(d("2028-12-31"))<laborShare(now) && laborShare(d("2035-12-31"))<laborShare(d("2028-12-31")));
+  ok("laborShare 软饱和：不穿地、2050 已明显放缓", laborShare(d("2050-12-31"))>P().laborFloor-0.5 && laborShare(d("2050-12-31"))<P().laborFloor+8, laborShare(d("2050-12-31")).toFixed(2)+"%");
+  ok("laborShare 长期趋近下限", laborShare(d("2099-01-01"))>P().laborFloor && laborShare(d("2099-01-01"))<P().laborFloor+3, laborShare(d("2099-01-01")).toFixed(2)+"%");
+  {
+    /* 事件边界（2030-06 算力税）无跳变 */
+    const t1=d("2030-05-30"), t2=d("2030-07-01");
+    const ls1=laborShare(t1), ls2=laborShare(t2);
+    ok("laborShare 事件边界连续", Math.abs(ls1-ls2)<0.5, (ls1-ls2).toFixed(3)+"pp");
+  }
   const blNow=blRisk(now);
   ok("blRisk ∈ [0,100]", blNow>=0 && blNow<=100, blNow.toFixed(1));
 
   /* --- RK4 求解器（dt 单位：月；yr 单位：年）--- */
   {
-    const coef={a:0.12,b:0.08,d:0.012,eta:1.0,theta:0.10};
+    const coef={a:0.12,b:0.08,d:0.012,eta:1.0,theta:0.10}, B={c:0,r:0};
     const s0=[0.2,0.3,0.1,51,-15,0.2,0.05], yr0=2025.0;  // 该区间无假设事件，方程光滑
     const norm=v=>Math.sqrt(v.reduce((a,x)=>a+x*x,0));
-    const advance=(h,n)=>{ let s=s0,y=yr0; for(let i=0;i<n;i++){ s=rk4Step(s,y,h,coef); y+=h/12; } return s; };
+    const advance=(h,n)=>{ let s=s0,y=yr0; for(let i=0;i<n;i++){ s=rk4Step(s,y,h,coef,B); y+=h/12; } return s; };
     const one=advance(0.5,1), two=advance(0.25,2), four=advance(0.125,4);
     const e1=norm(one.map((v,i)=>v-two[i]));
     const e2=norm(two.map((v,i)=>v-four[i]));
     const ratio=e1/e2;
     ok("RK4 四阶收敛（步长减半误差 ≈ /16）", ratio>9 && ratio<25, "ratio="+ratio.toFixed(1));
+    /* boost 断点表 vs 直接扫描等价 */
+    const bt=makeBoostTable();
+    let boostOK=true;
+    for(let yr=2024;yr<2046;yr+=0.37){
+      const direct={c:0,r:0};
+      for(const e of M.events){
+        if(e.status!=="assumed"||!evActive(e)) continue;
+        const ey=yearOf(effDate(e));
+        if(yr>=ey&&yr<ey+2.5){
+          if(e.target==="capability") direct.c+=(e.mult-1)*0.018;
+          if(e.target==="rsi") direct.r+=(e.mult-1)*0.0022;
+        }
+      }
+      let i=0; while(i+1<bt.bp.length&&bt.bp[i+1]<=yr) i++;
+      const tab=bt.val[i];
+      if(Math.abs(direct.c-tab.c)>1e-12||Math.abs(direct.r-tab.r)>1e-12) boostOK=false;
+    }
+    ok("boost 断点表 ≡ 逐事件扫描", boostOK);
+    /* 自适应 vs 强制小步长一致 */
+    const a1=runSim(-1.37,coef), a2=runSim(-1.37,coef,{hmax:0.1});
+    let dmax=0; for(let i=0;i<a1.length;i++) dmax=Math.max(dmax,Math.abs(a1[i].C-a2[i].C));
+    ok("自适应 RK4 ≡ 小步长参考（C 差 <1e-4）", dmax<1e-4, "maxΔC="+dmax.toExponential(2));
     const arr=jointSim();
     let cmono=true;
     for(let i=1;i<arr.length;i++) if(arr[i].C<arr[i-1].C-1e-9) cmono=false;
     ok("联合模型 C 单调不减", cmono);
     ok("联合模型 L 有界 [20,90]", arr.every(p=>p.L>=20&&p.L<=90));
+    const target=Math.log10(P().anchorHours);
+    const idx=Math.round((2026+10.7/12-2024)*12);
+    ok("jointSim 割线锚定残差 <1e-4", Math.abs(arr[idx].C-target)<1e-4, "residual="+(arr[idx].C-target).toExponential(2));
   }
 
   /* --- Epoch / GATE --- */
@@ -3020,7 +3183,7 @@ function runSelfTests(){
     const rnd=mulberry32(7);
     const gates={F1:"f1a",F2:"f2b",F3:"f3b",F4:"f4b"};
     const t=simOnce(rnd,gates);
-    ok("确定性时间线：s5 有限且晚于 s3", isFinite(t.s5) && t.s5>t.s3, "s3="+t.s3.toFixed(1)+" s5="+t.s5.toFixed(1));
+    ok("技能树：s5 有限且晚于 s3", isFinite(t.s5) && t.s5>t.s3, "s3="+t.s3.toFixed(1)+" s5="+t.s5.toFixed(1));
   }
 
   /* --- 序列化 --- */
