@@ -1,0 +1,3075 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 未来推演 · 交互仪表盘</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#121722; --panel2:#171d2b; --line:#232b3d;
+    --txt:#d9dfea; --mut:#8b94a7; --dim:#5c6579;
+    --cyan:#4fd1c5; --amber:#f6ad55; --red:#f56565; --blue:#63b3ed; --violet:#b794f4; --green:#68d391;
+    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    font-size:14px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  }
+  header{
+    padding:22px 28px 16px; border-bottom:1px solid var(--line);
+    display:flex; align-items:flex-end; justify-content:space-between; gap:20px; flex-wrap:wrap;
+    background:linear-gradient(180deg,#0e131d,#0b0e14);
+  }
+  h1{font-size:19px; font-weight:650; letter-spacing:.3px}
+  h1 span{color:var(--cyan)}
+  .sub{color:var(--mut); font-size:12px; margin-top:3px}
+  .hdr-right{display:flex; gap:8px; align-items:center; font-size:12px; color:var(--mut)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+  nav{display:flex; gap:2px; padding:0 20px; border-bottom:1px solid var(--line); background:var(--bg); position:sticky; top:0; z-index:20; overflow-x:auto}
+  nav button{
+    background:none;border:none;color:var(--mut);padding:12px 8px;cursor:pointer;font-size:12px;
+    border-bottom:2px solid transparent; font-family:inherit; transition:color .15s; white-space:nowrap;
+  }
+  nav button:hover{color:var(--txt)}
+  nav button.on{color:var(--cyan); border-bottom-color:var(--cyan)}
+  main{padding:22px 28px 80px; max-width:1440px; margin:0 auto}
+  section{display:none} section.on{display:block}
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px}
+  .grid{display:grid; gap:14px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  @media(max-width:1040px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:680px){.g2,.g3,.g4{grid-template-columns:1fr}}
+  .kpi .lab{font-size:11px;color:var(--mut);letter-spacing:.6px;text-transform:uppercase}
+  .kpi .val{font-size:26px;font-weight:650;font-family:var(--mono);margin:6px 0 2px;letter-spacing:-.5px}
+  .kpi .note{font-size:11.5px;color:var(--dim)}
+  .tag{display:inline-block;font-size:10.5px;padding:2px 7px;border-radius:20px;border:1px solid var(--line);color:var(--mut)}
+  .tag.cy{color:var(--cyan);border-color:#1f4f4c;background:#0e2624}
+  .tag.am{color:var(--amber);border-color:#4a3820;background:#241a0e}
+  .tag.rd{color:var(--red);border-color:#4a2020;background:#241012}
+  .tag.bl{color:var(--blue);border-color:#1e3a50;background:#0e1b24}
+  .tag.vi{color:var(--violet);border-color:#3a2f4f;background:#191325}
+  .tag.gr{color:var(--green);border-color:#24402c;background:#0e1c14}
+  .metric{position:relative}
+  .metric .name{padding-right:58px}
+  .metric .stars{position:absolute;top:14px;right:16px;font-size:12px;color:var(--amber);letter-spacing:1.5px;line-height:1}
+  .sec-title{font-size:12px;letter-spacing:1.2px;color:var(--mut);text-transform:uppercase;margin:26px 0 12px;display:flex;align-items:center;gap:10px}
+  .sec-title::after{content:"";flex:1;height:1px;background:var(--line)}
+  canvas{display:block;width:100%}
+  .chart-wrap{position:relative}
+  #tip{position:absolute;pointer-events:none;background:#0a0d14ee;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:11.5px;font-family:var(--mono);white-space:nowrap;opacity:0;transition:opacity .1s;z-index:5;color:var(--txt)}
+  .verdict{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:16px 18px;border-radius:12px;border:1px solid #3a2f1a;background:linear-gradient(90deg,#1c1710,#14161f)}
+  .verdict .big{font-size:15px;font-weight:650}
+  /* ribbon */
+  .ribbon{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 12px;scrollbar-width:thin}
+  .evcard{flex:0 0 240px;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#0f141d;cursor:pointer;transition:border-color .15s}
+  .evcard:hover{border-color:var(--cyan)}
+  .evcard .d{font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+  .evcard .t{font-weight:620;font-size:13px;margin:3px 0 2px}
+  .evcard .x{font-size:11.5px;color:var(--mut);line-height:1.45}
+  .evcard.assumed{border-style:dashed;border-color:#4a3820}
+  /* timeline list */
+  .tle{position:relative;padding-left:22px}
+  .tle::before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:1px;background:var(--line)}
+  .tli{position:relative;margin-bottom:16px}
+  .tli::before{content:"";position:absolute;left:-20px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--bg);border:2px solid var(--cyan)}
+  .tli.assumed::before{border-color:var(--violet);border-style:dashed}
+  .tli .d{font-family:var(--mono);font-size:11px;color:var(--amber)}
+  .tli .t{font-weight:620;font-size:14px}
+  .tli .x{color:var(--mut);font-size:12.5px}
+  /* ladder */
+  .rung{display:grid;grid-template-columns:54px 1fr 110px;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+  .rung:last-child{border-bottom:none}
+  .rung .rn{font-family:var(--mono);font-size:12px;color:var(--dim)}
+  .rung .rt{font-weight:620}
+  .rung .rx{font-size:12px;color:var(--mut);margin-top:2px}
+  .rung .rd{font-family:var(--mono);font-size:11.5px;text-align:right}
+  .dot-state{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  /* skill tree */
+  #treeWrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:radial-gradient(circle at 20% 20%,#10151f,#0b0e14)}
+  #skillTree{display:block;width:100%;height:auto}
+  .tnode{cursor:pointer}
+  .tnode rect{transition:stroke .15s,fill .15s}
+  .tnode:hover rect{stroke:#fff}
+  /* coupling */
+  .loop{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#0f141d}
+  .loop b{color:var(--txt)}
+  .loop .k{font-family:var(--mono);font-size:11px;color:var(--amber)}
+  /* scenarios */
+  .sc{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel);transition:border-color .2s}
+  .sc.win{border-color:var(--cyan);box-shadow:0 0 0 1px #1f4f4c inset}
+  .sc h3{font-size:15px;margin-bottom:4px}
+  .sc .tl{font-size:12px;color:var(--mut);min-height:40px}
+  .bar{height:6px;border-radius:3px;background:#1c2333;margin:10px 0 4px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:3px;background:var(--cyan);transition:width .35s}
+  .sc .pct{font-family:var(--mono);font-size:12px;color:var(--mut)}
+  .sc details{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+  .sc summary{cursor:pointer;font-size:12px;color:var(--cyan);outline:none}
+  .sc dl{display:grid;grid-template-columns:64px 1fr;gap:4px 10px;font-size:12px;margin-top:8px}
+  .sc dt{color:var(--dim)}
+  .sc dd{color:var(--mut)}
+  /* settings */
+  .ctl{display:grid;grid-template-columns:1fr 120px 46px;gap:10px 12px;align-items:center;font-size:12.5px}
+  .ctl label{color:var(--mut)}
+  .ctl .unit{color:var(--dim);font-size:11px;text-align:right}
+  .ctl input[type=number],.ctl input[type=date],.ctl input[type=text],.ctl select{
+    background:#0d1119;border:1px solid var(--line);color:var(--txt);border-radius:7px;padding:6px 8px;
+    font-family:var(--mono);font-size:12px;width:100%
+  }
+  .ctl input:focus,.ctl select:focus{outline:none;border-color:var(--cyan)}
+  .flags{display:flex;flex-direction:column;gap:14px}
+  .flagrow{display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:12.5px;color:var(--txt)}
+  .flagrow input[type=checkbox]{width:16px;height:16px;accent-color:var(--cyan);flex:none}
+  .flagrow input[type=number]{width:70px;background:#0d1119;border:1px solid var(--line);color:var(--txt);border-radius:7px;padding:5px 7px;font-family:var(--mono);font-size:12px;flex:none}
+  .evt{display:grid;grid-template-columns:20px 122px 1fr 108px 66px 24px;gap:6px;align-items:center;margin-bottom:6px}
+  .evt input,.evt select{background:#0d1119;border:1px solid var(--line);color:var(--txt);border-radius:6px;padding:5px 6px;font-size:11.5px;font-family:var(--mono);width:100%}
+  .evt .del{background:none;border:none;color:var(--dim);cursor:pointer;font-size:15px}
+  .evt .del:hover{color:var(--red)}
+  .evtblock{margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #1b2232}
+  .evtdesc{width:calc(100% - 20px);margin:0 0 0 20px;background:#0d1119;border:1px solid var(--line);color:var(--mut);border-radius:6px;padding:5px 8px;font-size:11.5px;font-family:inherit}
+  .evtdesc:focus{outline:none;border-color:var(--cyan)}
+  .btn{background:#1a2233;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:12.5px;font-family:inherit}
+  .btn:hover{border-color:var(--cyan);color:var(--cyan)}
+  .btn.pri{background:#12302e;border-color:#1f4f4c;color:var(--cyan)}
+  .btn.warn:hover{border-color:var(--red);color:var(--red)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  textarea{width:100%;height:110px;background:#0d1119;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:10px;font-family:var(--mono);font-size:11px;resize:vertical}
+  .hint{font-size:11.5px;color:var(--dim);line-height:1.7}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11px;color:var(--mut);margin-top:8px}
+  .legend i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:5px}
+  .sw{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--mut);cursor:pointer;user-select:none}
+  .sw input{accent-color:var(--cyan)}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:#12302e;border:1px solid #1f4f4c;color:var(--cyan);padding:10px 18px;border-radius:10px;font-size:12.5px;opacity:0;pointer-events:none;transition:all .25s;z-index:99}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .lnk{display:inline-block;margin-top:6px;color:var(--cyan);text-decoration:none;font-size:10.5px;border-bottom:1px dotted #1f4f4c;word-break:break-all}
+  .spec{position:relative;height:150px;margin:26px 0 36px;border-bottom:1px solid var(--line)}
+  .spec .axis{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:2px;background:linear-gradient(90deg,#f56565,#f6ad55,#63b3ed,#68d391);opacity:.5}
+  .spec .tick{position:absolute;bottom:-22px;transform:translateX(-50%);font-size:10px;color:var(--dim);white-space:nowrap}
+  .spec .chip{position:absolute;transform:translateX(-50%);padding:3px 9px;border-radius:20px;font-size:10.5px;white-space:nowrap;background:#0f141d;border:1px solid #2a3346;color:var(--mut)}
+  .ecoitem{padding:9px 0;border-bottom:1px solid #1b2232}
+  .ecoitem:last-child{border-bottom:none}
+  .ecoitem .en{font-size:12.5px;font-weight:600}
+  .ecoitem .ep{font-size:11px;color:var(--dim);margin-top:1px}
+  .ecoitem .em{font-size:11.5px;color:var(--mut);margin-top:2px}
+  .mtable{display:grid;grid-template-columns:110px 1fr 70px;gap:8px 12px;font-size:12px;align-items:start}
+  .mtable .h{color:var(--dim);font-size:11px;letter-spacing:.5px;text-transform:uppercase}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .fbtn{background:#131a27;border:1px solid var(--line);color:var(--mut);border-radius:20px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit}
+  .fbtn:hover{color:var(--txt)}
+  .fbtn.on{color:var(--cyan);border-color:#1f4f4c;background:#0e2624}
+  .librow{display:grid;grid-template-columns:210px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid #1b2232}
+  .librow:last-child{border-bottom:none}
+  .librow .ln{font-weight:600;font-size:12.5px}
+  .librow .lt{font-size:10.5px;color:var(--dim);margin-top:1px}
+  .librow .lw{font-size:11.5px;color:var(--mut)}
+  .librow .ld{font-size:11px;color:var(--dim)}
+  @media(max-width:680px){.librow{grid-template-columns:1fr}}
+  .riskbar{height:10px;border-radius:5px;background:linear-gradient(90deg,#68d391,#f6ad55,#f56565);position:relative;margin:12px 0 6px}
+  .riskbar i{position:absolute;top:-4px;width:3px;height:18px;background:#fff;border-radius:2px;transform:translateX(-50%);box-shadow:0 0 6px rgba(255,255,255,.8)}
+  .pipe{display:flex;gap:6px;flex-wrap:wrap;align-items:stretch}
+  .pstep{flex:1 1 104px;border:1px solid var(--line);border-radius:10px;padding:9px;background:#0f141d;cursor:pointer;min-width:96px}
+  .pstep:hover{border-color:var(--cyan)}
+  .pstep .n{font-family:var(--mono);font-size:10px;color:var(--dim)}
+  .pstep .t{font-weight:620;font-size:12px;margin:2px 0}
+  .pstep .d{font-size:10px;color:var(--mut);line-height:1.4}
+  .parrow{color:var(--dim);align-self:center;font-size:12px}
+  .mrow{display:grid;grid-template-columns:1fr 130px 90px;gap:8px;padding:8px 0;border-bottom:1px solid #1b2232;font-size:12px;align-items:baseline}
+  .mrow:last-child{border-bottom:none}
+  /* tornado / 敏感性 */
+  .trow{display:grid;grid-template-columns:118px 1fr 118px;gap:10px;align-items:center;font-size:11.5px;padding:6px 0;border-bottom:1px solid #151b28}
+  .trow:last-child{border-bottom:none}
+  .trow .tl2{color:var(--mut)}
+  .tbar{position:relative;height:14px;background:#1c2333;border-radius:4px;overflow:hidden}
+  .tbar i{position:absolute;top:0;bottom:0;border-radius:3px}
+  .tbar b{position:absolute;top:0;bottom:0;left:50%;width:1px;background:#3a4560}
+  .trow .tv{font-family:var(--mono);font-size:10.5px;color:var(--mut);text-align:right}
+  /* self-test 面板 */
+  #testPanel{position:fixed;right:18px;bottom:18px;width:380px;max-height:70vh;overflow:auto;background:#0d1119;border:1px solid #1f4f4c;border-radius:12px;padding:14px 16px;z-index:98;box-shadow:0 12px 40px rgba(0,0,0,.5);font-size:12px}
+  #testPanel h3{font-size:13px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  #testPanel .tp{display:flex;gap:8px;padding:4px 0;border-bottom:1px solid #151b28;align-items:baseline}
+  #testPanel .tp:last-child{border-bottom:none}
+  #testPanel .nm{flex:1;color:var(--txt)}
+  #testPanel .dt{font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>AI 未来推演 <span>· 交互仪表盘</span></h1>
+    <div class="sub">事件驱动 · 技能树 · 指标耦合 · 可随时注入新技术重算</div>
+  </div>
+  <div class="hdr-right">
+    <span class="dot"></span>
+    <span>数据基准 2026-12 · 本地运行 · 修改自动保存</span>
+    <button class="btn shareBtn" style="padding:6px 12px;font-size:11.5px">复制分享链接</button>
+  </div>
+</header>
+
+<nav>
+  <button class="on" data-tab="overview">总览</button>
+  <button data-tab="system">体系</button>
+  <button data-tab="events">事件推演</button>
+  <button data-tab="tree">技能树</button>
+  <button data-tab="metrics">技术指标</button>
+  <button data-tab="coupling">耦合建模</button>
+  <button data-tab="forecast">预测对照</button>
+  <button data-tab="eco">预测生态</button>
+  <button data-tab="backlash">社会反弹</button>
+  <button data-tab="scenarios">终局情景</button>
+  <button data-tab="library">资料库</button>
+  <button data-tab="settings">参数</button>
+</nav>
+
+<main>
+
+<!-- ================= 总览 ================= -->
+<section id="tab-overview" class="on">
+  <div class="grid g4" style="margin-bottom:14px">
+    <div class="card kpi"><div class="lab">AI 任务时程 T50</div><div class="val" id="k-t50">—</div><div class="note" id="k-t50n">—</div></div>
+    <div class="card kpi"><div class="lab">200 小时穿越</div><div class="val" id="k-200">—</div><div class="note" id="k-200n">≈ 一个月的全职工作</div></div>
+    <div class="card kpi"><div class="lab">AI Researcher 出现</div><div class="val" id="k-res">—</div><div class="note">端到端研究闭环（人类定方向）</div></div>
+    <div class="card kpi"><div class="lab">劳动收入份额</div><div class="val" id="k-ls">—</div><div class="note">占 GDI · 1947 年来最低区间</div></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div>
+        <div style="font-weight:620">能力时程推演 · 2024 → 2036</div>
+        <div class="hint">纵轴对数刻度：AI 能以 50% 成功率完成的任务，折合人类工时。下方是驱动曲线的具体事件。</div>
+      </div>
+      <div class="row">
+        <button class="btn" id="pngBtn" style="padding:5px 10px;font-size:11px">导出 PNG</button>
+        <label class="sw"><input type="checkbox" id="cb-assumed" checked> 包含假设事件</label>
+      </div>
+    </div>
+    <div class="chart-wrap" style="margin-top:14px">
+      <canvas id="mainChart" height="420"></canvas>
+      <div id="tip"></div>
+    </div>
+    <div class="legend">
+      <span><i style="border-color:var(--cyan)"></i>基准外推</span>
+      <span><i style="border-color:#79839a;border-top-style:dashed"></i>仅已发生事件</span>
+      <span><i style="border-color:#2a6d68"></i>95% 置信带（倍增 CI）</span>
+      <span><i style="border-color:#3d8f86;border-top-style:dotted"></i>蒙特卡洛带 p10–p90（CI + 事件倍率抖动）</span>
+      <span><i style="border-color:var(--amber);border-top-style:dashed"></i>能力阈值</span>
+      <span><i style="border-color:var(--violet)"></i>顶部紫点 = 事件时点（悬停看名称）</span>
+    </div>
+  </div>
+
+  <div class="sec-title">驱动这条曲线的事件</div>
+  <div class="ribbon" id="ribbon"></div>
+
+  <div class="sec-title">当前判读</div>
+  <div class="verdict" id="verdict">
+    <div class="big" id="verdict-title">—</div>
+    <div class="hint" id="verdict-note" style="max-width:780px"></div>
+  </div>
+
+  <div class="sec-title">四个分叉 · 实时读数</div>
+  <div class="grid g4" id="forkMini"></div>
+</section>
+
+<!-- ================= 体系 ================= -->
+<section id="tab-system">
+  <div class="hint" style="margin-bottom:14px">
+    整个项目是一套「观测 → 指标 → 拟合 → 求解 → 判读 → 情景 → 校准」的预测体系。
+    这页把它压成一张图、一张表、四条原则。
+  </div>
+
+  <div class="card">
+    <div style="font-weight:620;margin-bottom:10px">预测管线</div>
+    <div class="pipe" id="pipe"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px">
+      <div style="font-weight:620">一页预测表</div>
+      <div class="hint" id="sysStamp"></div>
+    </div>
+    <div id="sysTable" style="margin-top:10px"></div>
+  </div>
+
+  <div class="grid g3" style="margin-top:14px" id="sysPrinciples"></div>
+
+  <div class="card" style="margin-top:14px">
+    <div style="font-weight:620;margin-bottom:10px">模块地图</div>
+    <div class="grid g3" id="sysModules"></div>
+  </div>
+</section>
+
+<!-- ================= 事件推演 ================= -->
+<section id="tab-events">
+  <div class="grid g2">
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:4px">研究自动化阶梯</div>
+      <div class="hint" style="margin-bottom:8px">RSI 不是开关，是六级台阶。每一级都有可观测的里程碑。</div>
+      <div id="ladder"></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:4px">AI Researcher 时点</div>
+      <div class="hint" style="margin-bottom:12px">
+        证据显示闭环可能早于 OpenAI 的 2028 目标：自动研究实习生（2026-09）已能完成 4–8 小时研究任务，
+        且模型在「下一步研究选择」上已超过人类（Opus 4.5 51% → Mythos 64%）。
+      </div>
+      <ul style="font-size:12px;color:var(--mut);margin:0 0 14px 16px;line-height:1.85">
+        <li>2026-06 Sakana RSI Lab：把 LLM² / AI Scientist / DGM 工程化</li>
+        <li>2026-09 自动研究实习生：4–8h 任务零人工完成 35%</li>
+        <li>2026-11 判断力：模型选「下一步研究」超过人类 64%</li>
+        <li>但完全自主仍是 0%——卡在验证与责任，不在执行力</li>
+      </ul>
+      <div class="ctl" style="grid-template-columns:1fr 110px 52px">
+        <label>研究自动化整体偏移</label>
+        <input type="number" id="p-researchShift" min="-24" max="24" step="1">
+        <span class="unit">个月</span>
+      </div>
+      <div class="hint" style="margin-top:10px">负数 = 提前。改变后，所有「研究类」假设事件与联合模型同步移动。</div>
+      <div style="margin-top:16px" id="resSummary"></div>
+    </div>
+  </div>
+
+  <div class="sec-title">完整事件时间线</div>
+  <div class="grid g2">
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:10px"><span class="dot-state" style="background:var(--cyan)"></span>已发生</div>
+      <div class="tle" id="factList"></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:10px"><span class="dot-state" style="background:var(--violet)"></span>假设（可在「事件与参数」中增删）</div>
+      <div class="tle" id="assumedList"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 技能树 ================= -->
+<section id="tab-tree">
+  <div class="hint" style="margin-bottom:8px">
+    从上到下阅读。每个节点是一项「能力或制度」。<b>实线 = 硬依赖</b>（必须满足才会解锁）；<b>虚线 = 形态影响</b>（不决定是否发生，只决定它以什么形式发生）。
+    同一分叉的两个节点互斥，灰色为「备选分支」。点击节点查看前置条件、证据与去向。
+  </div>
+  <div id="treeCheck" class="hint" style="margin-bottom:8px"></div>
+  <div class="row" style="margin-bottom:10px">
+    <label class="sw" style="gap:10px">查看年份
+      <input type="range" id="treeYear" min="2026" max="2050" step="0.5" style="width:240px">
+      <b id="treeYearVal" style="color:var(--cyan);font-family:var(--mono);min-width:44px">2026.9</b>
+    </label>
+    <span class="hint">拖动可看依赖如何随年份逐步解锁；解锁必须同时满足「时间到」和「前置已完成」。</span>
+  </div>
+  <div id="treeWrap"><svg id="skillTree" viewBox="0 0 900 1450" preserveAspectRatio="xMidYMid meet"></svg></div>
+  <div class="card" id="treeDetail" style="margin-top:14px">
+    <div class="hint">点击上方节点查看详情。</div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <div style="font-weight:620">技能树模拟</div>
+        <div class="hint">蒙特卡洛 8,000 次 · 关键路径 · 敏感性 · 布局优化</div>
+      </div>
+      <button class="btn pri" id="simBtn">运行模拟</button>
+    </div>
+    <div class="grid g4" id="simKpi" style="margin-top:12px"></div>
+    <div class="grid g2" style="margin-top:12px;align-items:start">
+      <div>
+        <div class="hint" style="margin-bottom:6px">节点解锁分布（p10 / p50 / p90）与阶段时长</div>
+        <div id="simTable"></div>
+      </div>
+      <div>
+        <div class="hint" style="margin-bottom:6px">瓶颈排行（占关键路径总时长的比例）</div>
+        <div id="simBars"></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="optBtn">优化布局</button>
+      <span class="hint" id="optInfo">交叉数：—</span>
+      <label class="sw"><input type="checkbox" id="critToggle"> 在树上显示关键度</label>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 技术指标 ================= -->
+<section id="tab-metrics">
+  <div class="hint" style="margin-bottom:16px">每个指标带当前观测值、拟合参数、关键穿越点、置信度。数值可在「事件与参数」中更新。</div>
+  <div class="grid g3" id="metricGrid"></div>
+</section>
+
+<!-- ================= 耦合建模 ================= -->
+<section id="tab-coupling">
+  <div class="grid g2">
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:4px">指标之间的因果回路</div>
+      <div class="hint" style="margin-bottom:8px">箭头表示影响方向，+ / − 表示同向或反向。三个回路决定了未来是加速、收敛还是失控。</div>
+      <svg id="causal" viewBox="0 0 760 540" style="width:100%;height:auto"></svg>
+    </div>
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:8px">三个关键回路</div>
+      <div class="loop"><b>R1 · RSI 正反馈</b> <span class="k">C → R → C</span><br>
+        <span class="hint">能力提升 → 研究自动化上升 → 能力增长更快。这是唯一能让曲线「变陡」的回路，也是所有分歧的核心。</span></div>
+      <div class="loop"><b>B1 · 替代—再分配</b> <span class="k">C → L → P → G → L</span><br>
+        <span class="hint">自动化压低劳动份额 → 政治压力上升 → 再分配 → 份额回升。负反馈，但带 10–20 年滞后。滞后越久，中间越动荡。</span></div>
+      <div class="loop"><b>R2 · 算力资本</b> <span class="k">C → K → C</span><br>
+        <span class="hint">能力提升 → 资本开支上升 → 更多算力 → 能力再提升。受电力与许可约束，是「物理世界减速器」。</span></div>
+      <div class="loop"><b>G · 验证闸门</b> <span class="k">V → R</span><br>
+        <span class="hint">研究自动化必须先能验证结果。V 上不去，R 就封顶——这正是当前 F1 瓶颈的数学表达。</span></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+      <div><div style="font-weight:620">联合模型 · 反馈版</div><div class="hint">七个状态变量，RK4 求解（步长 0.25 月，每步 4 次求导）。与单指标外推（虚线）对比。</div></div>
+      <button class="btn" id="resetCoupling">恢复默认耦合</button>
+    </div>
+    <div class="grid g4" id="couplingCtl" style="margin-bottom:14px"></div>
+    <div class="grid g2">
+      <div><div class="hint" style="margin-bottom:4px">能力时程（对数）</div><canvas id="cChart1" height="190"></canvas></div>
+      <div><div class="hint" style="margin-bottom:4px">研究自动化 R / 验证自动化 V</div><canvas id="cChart2" height="190"></canvas></div>
+      <div><div class="hint" style="margin-bottom:4px">劳动份额 L / 初级岗位缺口 E</div><canvas id="cChart3" height="190"></canvas></div>
+      <div><div class="hint" style="margin-bottom:4px">政治压力 P / 再分配 G</div><canvas id="cChart4" height="190"></canvas></div>
+    </div>
+    <div class="hint" style="margin-top:10px">
+      联合模型含 7.2 个数量级的能力上限（≈1000 万小时）与验证闸门；单指标外推没有上限，因此 2032 年后两者必然发散。
+      这不是谁对谁错，而是「有没有反馈」的区别——也是这个页面想让你亲手拨动的东西。
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:4px">敏感性 · 200h 穿越年（单指标外推）</div>
+      <div class="hint" style="margin-bottom:8px">把每个参数扫到合理区间两端（其余不动），看目标读数移动多少。条越长 = 这个参数越值得优先确认。</div>
+      <div id="tornA"></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:4px">敏感性 · 联合模型 2030 劳动份额</div>
+      <div class="hint" style="margin-bottom:8px">同一套方法作用于耦合求解的结果。注意：耦合系数只影响这一列，不影响左边的单指标外推。</div>
+      <div id="tornB"></div>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px">
+        <div style="font-weight:620">Epoch 分解：有效计算 → 时程倍增</div>
+        <button class="btn" id="epApply" style="padding:5px 10px;font-size:11px">采用隐含倍增</button>
+      </div>
+      <div class="hint" style="margin-bottom:10px">
+        METR 的 110 天倍增不是从天上掉下来的。Epoch 的框架把它拆成三个可调来源：
+        训练投资增速 × 硬件降价率 × 算法效率倍增。
+      </div>
+      <div class="ctl" id="epCtl" style="grid-template-columns:1fr 110px 52px"></div>
+      <div id="epOut" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:4px">GATE 自动化函数 f(C)</div>
+      <div class="hint" style="margin-bottom:10px">
+        Epoch GATE 把「多少任务可被自动化」写成有效计算的分段对数线性函数：
+        f_init 起点、完全自动化所需计算 T、以及「显著影响阈值到 T」的 FLOP gap。
+        <b style="color:var(--amber)">注意：这里的 C0 是最大训练算力（raw），GATE 用的是有效计算；且 GATE 论文自己强调应作为定性描述而非定量预测。</b>
+      </div>
+      <div class="ctl" id="gateCtl" style="grid-template-columns:1fr 110px 52px"></div>
+      <canvas id="gateChart" height="180" style="margin-top:10px"></canvas>
+      <div id="gateOut" style="margin-top:8px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 预测对照 ================= -->
+<section id="tab-forecast">
+  <div class="hint" style="margin-bottom:14px">
+    外部独立预测：AI Futures Project 的 Q3.5 时间线更新（2026-11-10）用七种方法估计
+    <b>Superhuman AI Researcher（SAR）</b>——公司宁愿解雇所有人类研究员、完全靠 AI 做研究的那个点。
+    结论高度一致：2027 年。
+  </div>
+
+  <div class="grid g4" id="fcKpi"></div>
+
+  <div class="card" style="margin-top:14px">
+    <div style="font-weight:620">七种方法的 SAR 估计</div>
+    <div class="hint">竖带 = 方法集成区间；竖线 = 中位数；青点是本页模型的前置里程碑（AI Researcher v1，非 SAR）。</div>
+    <svg id="fcChart" viewBox="0 0 940 350" style="width:100%;height:auto;margin-top:8px"></svg>
+  </div>
+
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:8px">方法明细</div>
+      <div id="fcTable"></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:8px">与本页模型对照</div>
+      <div id="fcAlign"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div style="font-weight:620;margin-bottom:8px">反方与综述</div>
+    <div id="fcCounter"></div>
+  </div>
+</section>
+
+<!-- ================= 预测生态 ================= -->
+<section id="tab-eco">
+  <div class="hint" style="margin-bottom:14px">
+    谁在预测、用什么方法、站在哪个位置。左边更早/更激进，右边更晚/更怀疑——这是<b>立场光谱</b>，不是精确日期。
+  </div>
+
+  <div class="card">
+    <div style="font-weight:620">立场光谱</div>
+    <div class="spec" id="spectrum"></div>
+  </div>
+
+  <div class="grid g2" id="ecoGrid" style="margin-top:14px"></div>
+
+  <div class="card" style="margin-top:14px">
+    <div style="font-weight:620;margin-bottom:8px">为什么他们不同意：方法决定答案</div>
+    <div id="methodTable"></div>
+  </div>
+
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:8px">三种常见偏差</div>
+      <div id="biasList"></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:8px">怎么读这张地图</div>
+      <div id="readGuide"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 社会反弹 ================= -->
+<section id="tab-backlash">
+  <div class="hint" style="margin-bottom:14px">
+    卢德运动不是一个终局，而是可能打断任何一条路径的<b>冲击</b>。先纠正一个词：历史上的卢德派不是反技术，
+    而是反对「用机器把有议价权的熟练工换成廉价劳动力」。AI 时代的对应物也不是「反 AI」，而是反对用 AI 单方面重写劳动契约。
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:8px">1811 与 2027：同一剧本，不同演员</div>
+      <div id="blCompare"></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:8px">为什么会发生：三个条件同时成立</div>
+      <div class="loop"><b>1 · 速度</b><div class="hint" style="margin-top:3px">调整速度快于再就业速度。不是失业总量，而是「来不及转行」。</div></div>
+      <div class="loop"><b>2 · 可见性</b><div class="hint" style="margin-top:3px">受害者能指认具体对象：某家公司、某个数据中心、某位 CEO。</div></div>
+      <div class="loop"><b>3 · 无渠道</b><div class="hint" style="margin-top:3px">没有工会、政党或谈判机制吸收愤怒。有渠道时，愤怒流向选票与诉讼；没有时，流向破坏。</div></div>
+      <div class="hint" style="margin-top:10px;padding:9px 11px;border-left:2px solid var(--amber);background:#14120c">
+        三者同时高，暴力风险最高。三者缺一，运动要么被吸收，要么沦为边缘事件。
+      </div>
+    </div>
+  </div>
+
+  <div class="grid g2" style="margin-top:14px">
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:8px">谁 · 针对谁 · 怎么干</div>
+      <div id="blActors"></div>
+    </div>
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:8px">触发阈值（可观测）</div>
+      <div id="blThresholds"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div>
+        <div style="font-weight:620">反弹风险仪表</div>
+        <div class="hint">由初级岗位缺口与劳动份额驱动，叠加三个可调的社会条件。</div>
+      </div>
+      <div style="font-family:var(--mono);font-size:30px;font-weight:650" id="blScore">—</div>
+    </div>
+    <div class="riskbar" id="blBar"><i id="blMark" style="left:0%"></i></div>
+    <div class="row" style="justify-content:space-between;font-size:10.5px;color:var(--dim)">
+      <span>0 低</span><span>30 中</span><span>50 高</span><span>70 临界</span><span>100</span>
+    </div>
+    <div class="grid g3" id="blSliders" style="margin-top:14px"></div>
+    <canvas id="blChart" height="200" style="margin-top:12px"></canvas>
+    <div class="hint" style="margin-top:6px">虚线 = 60 的临界线。曲线按当前参数外推到 2050。</div>
+  </div>
+
+  <div class="sec-title">四种可能的结局</div>
+  <div class="grid g2" id="blOutcomes"></div>
+
+  <div class="card" style="margin-top:14px">
+    <div style="font-weight:620;margin-bottom:8px">它如何改写四种终局</div>
+    <div id="blScenarios"></div>
+  </div>
+</section>
+
+<!-- ================= 终局情景 ================= -->
+<section id="tab-scenarios">
+  <div class="hint" style="margin-bottom:16px">四种终局是当前制度选择的投影。分数为启发式权重：拨动「事件与参数」里的开关，会实时改变排序。点「展开」看完整画像。</div>
+  <div class="grid g2" id="scenarioGrid"></div>
+  <div class="card" style="margin-top:14px;border-color:#4a2020;background:linear-gradient(90deg,#1a1113,#111620)">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+      <div>
+        <div style="font-weight:620;color:var(--red)">第五个变量：社会反弹（卢德冲击）</div>
+        <div class="hint" style="margin-top:4px;max-width:820px">
+          它不是第五种终局，而是可能打断任何一条路径的冲击。租金社会最可能触发、也最可能镇压；
+          分红社会把它转化为制度；效率威权以安全名义先发制人；分散开源则陷入长期低烈度破坏。
+        </div>
+      </div>
+      <button class="btn" onclick="document.querySelector('[data-tab=&quot;backlash&quot;]').click()">查看反弹仪表 →</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 资料库 ================= -->
+<section id="tab-library">
+  <div class="hint" style="margin-bottom:12px">
+    机构、人物、平台、文献的统一目录。可按类型筛选或搜索。链接只保留可确认的官方地址。
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <input id="libSearch" type="text" placeholder="搜索名称、人物、作品…" style="flex:1;min-width:220px;background:#0d1119;border:1px solid var(--line);color:var(--txt);border-radius:8px;padding:8px 11px;font-size:12.5px">
+      <span class="hint" id="libCount"></span>
+    </div>
+    <div class="filters" id="libFilters"></div>
+    <div id="libList"></div>
+  </div>
+
+  <div class="sec-title">术语表</div>
+  <div class="grid g3" id="glossary"></div>
+
+  <div class="sec-title">关键文献</div>
+  <div class="card" id="biblio"></div>
+</section>
+
+<!-- ================= 设置 ================= -->
+<section id="tab-settings">
+  <div class="grid g2">
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:12px">模型参数</div>
+      <div class="ctl" id="paramGrid"></div>
+      <div class="hint" style="margin-top:14px">改完立即重算所有图表。数值写入浏览器本地存储。</div>
+    </div>
+    <div class="card">
+      <div style="font-weight:620;margin-bottom:12px">制度开关（决定终局情景）</div>
+      <div class="flags" id="flagGrid"></div>
+      <div class="hint" style="margin-top:14px">这些开关不影响能力曲线，只影响终局评分——它们是政治变量，不是技术变量。</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <div style="font-weight:620">技术事件时间线</div>
+      <button class="btn" id="addEvent">+ 新增事件</button>
+    </div>
+    <div class="hint" style="margin-bottom:10px">事件只改变该日期之后的速率，曲线会在这里拐弯。倍率作用于增速：1.5 = 该日后增长快 1.5 倍。</div>
+    <div id="eventList"></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div style="font-weight:620;margin-bottom:8px">数据导入 / 导出</div>
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn" id="exportBtn">导出 JSON</button>
+      <button class="btn" id="importBtn">从下方文本导入</button>
+      <button class="btn shareBtn">复制分享链接</button>
+      <button class="btn warn" id="resetBtn">恢复默认</button>
+    </div>
+    <textarea id="jsonBox" spellcheck="false"></textarea>
+  </div>
+</section>
+
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   1. 数据
+   ============================================================ */
+const DAY = 86400000;
+const DEFAULTS = {
+  version: 2,
+  params: {
+    anchorDate:"2026-11-20", anchorHours:27,
+    doubleDays:110, doubleLow:74, doubleHigh:150,
+    rsiDate0:"2026-10-15", rsiP0:0.35, rsiSlope:0.182,
+    laborDate0:"2026-09-30", laborShare0:49.6, laborSlope:-0.98,
+    entryDate0:"2026-06-30", entryGap0:-19, entrySlope:-7.2,
+    adoptionDate0:"2026-09-06", adoption0:23.8, adoptionL:70, adoptionR:0.497,
+    capexDate0:"2026-12-31", capex0:740, capexGrowth:1.9,
+    judgmentAuto:18, autonomyShare:0,
+    researchShift:0
+  },
+  coupling: { a:0.12, b:0.08, d:0.012, eta:1.0, theta:0.10 },
+  epoch: { spend:1.4, hw:0.30, algo:12 },
+  gate: { finit:5, dflop:8, Texp:30 },
+  flags: {
+    responsibilityInsurance:false, publicComputeFunds:0,
+    redistributionActive:false, securityFirst:false, openSourceParity:false
+  },
+  events: [
+    /* --- 已发生：只作为叙事锚点，mult=1 不影响外推 --- */
+    {id:"h1", enabled:true, status:"fact", date:"2023-03-14", tag:"模型",
+     title:"GPT-4", desc:"首个达到实用水平的多模态模型；T50 约 5 分钟。", target:"capability", mult:1},
+    {id:"h2", enabled:true, status:"fact", date:"2024-09-12", tag:"范式",
+     title:"o1-preview", desc:"推理时计算上线，T50 突破 10 分钟。", target:"capability", mult:1},
+    {id:"h3", enabled:true, status:"fact", date:"2025-02-24", tag:"模型",
+     title:"Claude 3.7 Sonnet", desc:"混合推理；T50 约 50 分钟。", target:"capability", mult:1},
+    {id:"h4", enabled:true, status:"fact", date:"2025-04-16", tag:"模型",
+     title:"o3", desc:"T50 约 1.5 小时；工具调用趋于稳定。", target:"capability", mult:1},
+    {id:"h5", enabled:true, status:"fact", date:"2025-08-07", tag:"模型",
+     title:"GPT-5", desc:"T50 约 2–4 小时；agent 形态出现。", target:"capability", mult:1},
+    {id:"h6", enabled:true, status:"fact", date:"2026-02-05", tag:"RSI",
+     title:"GPT-5.3 Codex", desc:"首个深度参与自身训练与部署的模型，代码自举 R1 达成。", target:"capability", mult:1.08},
+    {id:"h7", enabled:true, status:"fact", date:"2026-06-15", tag:"RSI",
+     title:"Sakana RSI Lab", desc:"把 LLM²、AI Scientist、DGM、ShinkaEvolve 组织成递归改进流水线。", target:"rsi", mult:1.10},
+    {id:"h8", enabled:true, status:"fact", date:"2026-09-06", tag:"RSI",
+     title:"OpenAI 自动研究实习生", desc:"4–8 小时研究任务零人工完成率从 13% 升到 35%。", target:"rsi", mult:1.25},
+    {id:"h9", enabled:true, status:"fact", date:"2026-11-20", tag:"评测",
+     title:"METR TH2 · 27 小时", desc:"可验证域 50% 任务时程达 27h；倍增 3.6 个月。", target:"capability", mult:1},
+
+    /* --- 假设：可关闭，可改日期 --- */
+    {id:"a1", enabled:true, status:"assumed", date:"2027-03-01", tag:"RSI", shiftable:true,
+     title:"AI Researcher v1",
+     desc:"端到端完成「选题 → 实验 → 写作」，相当于初级研究员，人类只定方向。比 OpenAI 的 2028 目标提前一年。",
+     target:"rsi", mult:1.8},
+    {id:"a1b", enabled:true, status:"assumed", date:"2027-06-01", tag:"研发", shiftable:true,
+     title:"研究闭环 → 能力加速",
+     desc:"AI Researcher 把「假设—实验—分析」循环压缩，研发周期缩短，能力增速上升。",
+     target:"capability", mult:1.35},
+    {id:"a2", enabled:true, status:"assumed", date:"2027-09-01", tag:"验证",
+     title:"自动验证突破", desc:"eval 与形式化验证可规模化，机器审机器的错误率低于人审机器。", target:"capability", mult:1.5},
+    {id:"a3", enabled:true, status:"assumed", date:"2028-03-01", tag:"RSI", shiftable:true,
+     title:"监督下全自动研究员", desc:"OpenAI 路线图目标：人类监督下自主完成多周研究项目。", target:"rsi", mult:1.4},
+    {id:"a4", enabled:true, status:"assumed", date:"2028-12-01", tag:"制度",
+     title:"AI 责任保险落地", desc:"首个承保「模型决策致损」的主流险种出现，F2 开始松动。", target:"judgment", mult:8},
+    {id:"a5", enabled:true, status:"assumed", date:"2029-06-01", tag:"能力",
+     title:"长时程达 1 人年", desc:"可审计 agent 能独立承担一个人年的项目。", target:"capability", mult:1.2},
+    {id:"a6", enabled:true, status:"assumed", date:"2030-06-01", tag:"制度",
+     title:"算力税立法", desc:"主要经济体对算力/数据租金征税，F3/F4 开始转向。", target:"labor", mult:1.6},
+    {id:"a7", enabled:true, status:"assumed", date:"2029-09-01", tag:"社会", shiftable:false,
+     title:"首次大规模 AI 抗议", desc:"数据中心与机器人现场遭破坏，监管开始介入；企业放慢部署节奏。", target:"adoption", mult:0.94}
+  ]
+};
+
+const KEY = "ai-future-model-v2";
+let M = load();
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function load(){
+  try{
+    /* URL 分享状态优先于本地存储（从别人发来的链接打开时以链接为准） */
+    const s=new URLSearchParams(location.hash.slice(1)).get("s");
+    if(s) return mergeDeep(clone(DEFAULTS), JSON.parse(b64uDecode(s)));
+    const raw = localStorage.getItem(KEY);
+    if(!raw) return clone(DEFAULTS);
+    return mergeDeep(clone(DEFAULTS), JSON.parse(raw));
+  }catch(e){ return clone(DEFAULTS); }
+}
+function mergeDeep(base, over){
+  for(const k in over){
+    if(over[k] && typeof over[k]==="object" && !Array.isArray(over[k])) base[k]=mergeDeep(base[k]||{},over[k]);
+    else base[k]=over[k];
+  }
+  return base;
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(M)); }catch(e){} markDirty(); }
+
+/* ============================================================
+   1.5 渲染调度与计算缓存
+   任何对 M 的修改最终都会经过 save()，因此 markDirty() 是唯一的
+   缓存失效入口：一处更新，缓存全清，避免陈旧读数。
+   ============================================================ */
+let _evCache=new Map();      // eventsFor 结果（key: target|includeAssumed）
+let _effCache=new WeakMap(); // effDate 结果（key: 事件对象）
+let _jointCache=null;        // jointSim（RK4 全量求解）
+let _mcBand=null;            // 主图蒙特卡洛带
+function markDirty(){
+  _evCache.clear(); _effCache=new WeakMap(); _jointCache=null; _mcBand=null;
+}
+/* 交互密集的输入（滑块、数字框）用 renderAllSoon：rAF 合并，
+   一帧最多一次全量重绘，拖动时不再逐像素重算。 */
+let _rafPending=false;
+function renderAllSoon(){
+  if(_rafPending) return;
+  _rafPending=true;
+  requestAnimationFrame(()=>{ _rafPending=false; renderAll(); });
+}
+
+/* ============================================================
+   2. 工具
+   ============================================================ */
+const P = ()=>M.params;
+function d(s){ return new Date(s+"T00:00:00Z"); }
+function yearOf(dt){ const y=dt.getUTCFullYear(); const a=Date.UTC(y,0,1), b=Date.UTC(y+1,0,1); return y+(dt.getTime()-a)/(b-a); }
+function dateOfYear(y){ const yi=Math.floor(y), f=y-yi; const a=Date.UTC(yi,0,1), b=Date.UTC(yi+1,0,1); return new Date(a+f*(b-a)); }
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const logit=p=>Math.log(p/(1-p));
+const invlogit=z=>1/(1+Math.exp(-z));
+const months=(a,b)=>(b-a)/DAY/30.44;
+const years=(a,b)=>(b-a)/DAY/365.25;
+function fmtDate(dt){ if(!(dt instanceof Date)||isNaN(dt)) return "—"; return dt.getUTCFullYear()+"-"+(dt.getUTCMonth()+1<10?"0":"")+(dt.getUTCMonth()+1); }
+function fmtHours(h){
+  if(h<1) return (h*60).toFixed(0)+" 分钟";
+  if(h<48) return h.toFixed(1)+" 小时";
+  if(h<24*45) return (h/24).toFixed(1)+" 天";
+  if(h<24*365) return (h/24/30.44).toFixed(1)+" 个月";
+  return (h/24/365.25).toFixed(1)+" 年";
+}
+let includeAssumed = true;
+function effDate(e){
+  if(_effCache.has(e)) return new Date(_effCache.get(e).getTime());
+  const dt = d(e.date);
+  if(e.shiftable){
+    if(P().researchShift) dt.setUTCMonth(dt.getUTCMonth()+P().researchShift);
+    const anchor=d(P().anchorDate);
+    if(dt<anchor) dt.setTime(anchor.getTime());
+  }
+  _effCache.set(e,dt);
+  return new Date(dt.getTime());
+}
+function evActive(e){
+  if(!e.enabled) return false;
+  if(e.status==="assumed" && !includeAssumed) return false;
+  return true;
+}
+function eventsFor(target, after){
+  const key=target+"|"+includeAssumed;
+  let list=_evCache.get(key);
+  if(!list){
+    list=M.events.filter(e=>e.target===target && evActive(e))
+      .map(e=>({t:effDate(e), mult:e.mult})).sort((a,b)=>a.t-b.t);
+    _evCache.set(key,list);
+  }
+  return list.filter(e=>e.t>after);
+}
+
+/* ============================================================
+   3. 单指标模型
+   ============================================================ */
+function capDoublings(t){
+  const p=P(), a=d(p.anchorDate);
+  if(t<=a) return (t-a)/DAY/p.doubleDays;
+  let cur=a, speed=1, acc=0;
+  for(const e of eventsFor("capability", a)){
+    if(e.t>=t) break;
+    acc += ((e.t-cur)/DAY)/p.doubleDays*speed;
+    cur=e.t; speed*=e.mult;
+  }
+  acc += ((t-cur)/DAY)/p.doubleDays*speed;
+  return acc;
+}
+function T50(t){ return P().anchorHours*Math.pow(2,capDoublings(t)); }
+function T50Facts(t){ const w=includeAssumed; includeAssumed=false; const v=T50(t); includeAssumed=w; return v; }
+function T50band(t,factor){
+  const p=P(), a=d(p.anchorDate);
+  let cur=a, speed=1, acc=0;
+  for(const e of eventsFor("capability", a)){
+    if(e.t>=t) break;
+    acc += ((e.t-cur)/DAY)/(p.doubleDays*factor)*speed;
+    cur=e.t; speed*=e.mult;
+  }
+  acc += ((t-cur)/DAY)/(p.doubleDays*factor)*speed;
+  return p.anchorHours*Math.pow(2,acc);
+}
+function dateAtHours(h){
+  const p=P(), a=d(p.anchorDate);
+  let lo=-4000, hi=365*80;
+  while(T50(new Date(a.getTime()+hi*DAY))<h && hi<365*200) hi*=1.5;
+  for(let i=0;i<80;i++){
+    const mid=(lo+hi)/2;
+    if(T50(new Date(a.getTime()+mid*DAY))>=h) hi=mid; else lo=mid;
+  }
+  return new Date(a.getTime()+hi*DAY);
+}
+function rsiP(t){
+  const p=P(), t0=d(p.rsiDate0);
+  if(t<=t0) return p.rsiP0;
+  let cur=t0, slope=p.rsiSlope, acc=0;
+  for(const e of eventsFor("rsi", t0)){
+    if(e.t>=t) break;
+    acc+=slope*months(cur,e.t); cur=e.t; slope*=e.mult;
+  }
+  acc+=slope*months(cur,t);
+  return invlogit(logit(p.rsiP0)+acc);
+}
+function dateAtRsi(target){
+  const p=P();
+  let lo=yearOf(d(p.rsiDate0)), hi=lo+30;
+  for(let i=0;i<60;i++){ const m=(lo+hi)/2; if(rsiP(dateOfYear(m))>=target) hi=m; else lo=m; }
+  return dateOfYear(hi);
+}
+function laborShare(t){
+  const p=P(), t0=d(p.laborDate0);
+  let cur=t0, slope=p.laborSlope, v=p.laborShare0;
+  for(const e of eventsFor("labor", t0)){
+    if(t<=e.t) break;
+    v+=slope*years(cur,e.t); cur=e.t; slope*=1-1/e.mult;
+  }
+  if(t>cur) v+=slope*years(cur,t);
+  return clamp(v,20,90);
+}
+function entryGap(t){ const p=P(); return clamp(p.entryGap0+p.entrySlope*years(d(p.entryDate0),t),-95,0); }
+function adoption(t){
+  const p=P(), t0=d(p.adoptionDate0);
+  if(t<=t0) return p.adoption0;
+  let val=p.adoption0, y=yearOf(t0); const end=yearOf(t);
+  const evs=eventsFor("adoption", new Date(-8.64e15)).map(e=>({y:yearOf(e.t),mult:e.mult})).sort((a,b)=>a.y-b.y);
+  while(y<end){
+    const step=Math.min(1/12,end-y);
+    let r=p.adoptionR; for(const e of evs) if(e.y<=y) r*=e.mult;
+    val+=r*step*val*(1-val/p.adoptionL); y+=step;
+  }
+  return val;
+}
+function capex(t){
+  const p=P(); let g=p.capexGrowth, cur=d(p.capexDate0), v=p.capex0;
+  if(t<=cur) return v;
+  for(const e of eventsFor("capex", cur)){
+    if(e.t>=t) break;
+    v*=Math.pow(g,years(cur,e.t)); cur=e.t; g*=e.mult;
+  }
+  return v*Math.pow(g,years(cur,t));
+}
+function judgmentAuto(t){
+  let v=P().judgmentAuto;
+  for(const e of eventsFor("judgment", new Date(-8.64e15))){
+    if(e.t<=t) v*=e.mult;
+  }
+  return clamp(v,0,100);
+}
+
+/* ============================================================
+   4. 判读
+   ============================================================ */
+function judge(){
+  const now=d(P().anchorDate), j=judgmentAuto(now), auto=P().autonomyShare;
+  let f1,f1c;
+  if(j<35){f1="分裂：可验证域狂奔 / 判断域停滞";f1c="am";}
+  else if(j<65){f1="收敛中：判断域开始被自动化";f1c="bl";}
+  else {f1="已闭合：S2/S3 加速";f1c="cy";}
+  let f2,f2c;
+  if(M.flags.responsibilityInsurance&&auto>0){f2="已解决（保险 + 归责成型）";f2c="cy";}
+  else if(M.flags.responsibilityInsurance){f2="部分解决（保险，自主仍为 0）";f2c="bl";}
+  else {f2="未解决：法律是瓶颈";f2c="am";}
+  const n=M.flags.publicComputeFunds;
+  let f3,f3c;
+  if(n>=3){f3="公共化：主权算力基金";f3c="cy";}
+  else if(n>0){f3="过渡：少数国家入场";f3c="bl";}
+  else {f3="私人寡头 / 租金社会";f3c="rd";}
+  let f4,f4c;
+  if(M.flags.redistributionActive){f4="已启动：再分配介入";f4c="cy";}
+  else {const drop=laborShare(d("2028-12-31"))-laborShare(d("2026-12-31")); f4=drop<-1.2?"滞后：仍在恶化":"趋稳：跌势放缓"; f4c=drop<-1.2?"rd":"bl";}
+  const s={
+    rent:28+(n===0?34:0)+(!M.flags.redistributionActive?26:0)+(j<35?12:0),
+    dividend:8+(n>=3?44:0)+(M.flags.redistributionActive?34:0)+(j>=35?12:0)+(M.flags.responsibilityInsurance?10:0),
+    authoritarian:(M.flags.securityFirst?54:0)+(!M.flags.responsibilityInsurance?22:0)+(j>=65?16:0)+(n>0?8:0),
+    fragmented:(M.flags.openSourceParity?48:0)+(n===0&&!M.flags.redistributionActive?18:0)+(j<35?16:0)+8
+  };
+  const total=Object.values(s).reduce((a,b)=>a+b,0)||1;
+  const pct={}; for(const k in s) pct[k]=s[k]/total*100;
+  return {f1,f1c,f2,f2c,f3,f3c,f4,f4c,pct,judgment:j};
+}
+
+/* ============================================================
+   5. 联合模型（系统动力学）
+   ============================================================ */
+/* 单位约定：所有速率常数为「每月」速率；rk4Step 的 dt 单位为月；
+   yr（用于 jointBoost 事件窗口）单位为年。基线 cg=0.050/月 ≈ ×4.0/年，
+   与 METR 实测 110 天倍增（×3.3/年）同数量级，经 Epoch 分解交叉验证。 */
+function jointBoost(yr){
+  let c=0,r=0;
+  for(const e of M.events){
+    if(e.status!=="assumed"||!evActive(e)) continue;
+    const ey=yearOf(effDate(e));
+    if(yr>=ey && yr<ey+2.5){
+      if(e.target==="capability") c+=(e.mult-1)*0.018;
+      if(e.target==="rsi") r+=(e.mult-1)*0.0022;
+    }
+  }
+  return {c,r};
+}
+/* RK4 求解器：状态向量 [C,V,R,L,E,P,G] */
+function jointDeriv(s, yr, coef){
+  const C=s[0], V=s[1], R=s[2], L=s[3], E=s[4], Pp=s[5], G=s[6];
+  const b=jointBoost(yr);
+  const cg=0.050+coef.a*R+coef.b*V;
+  const shock=Math.pow(Math.max(cg,1e-6)/0.0806,0.5);
+  return [
+    (cg+b.c)*(1-C/7.2),
+    (0.0025+0.004*Math.max(0,C+1.2))*(1-V),
+    (0.0008+coef.d*V+b.r)*(1-R),
+    -0.082*coef.eta*shock+coef.theta*G,
+    -0.12*(cg/0.0806)*(1-E/-70),
+    0.004*(51.5-L)-0.03*Pp,
+    0.04*Math.max(0,Pp-0.5)*(1-G)-0.008*G
+  ];
+}
+function rk4Step(s, yr, dt, coef){
+  const midYr=dt/24;   // dt 是月，中点 = dt/2 月 = dt/24 年
+  const k1=jointDeriv(s,yr,coef);
+  const s2=s.map((v,i)=>v+dt/2*k1[i]);
+  const k2=jointDeriv(s2,yr+midYr,coef);
+  const s3=s.map((v,i)=>v+dt/2*k2[i]);
+  const k3=jointDeriv(s3,yr+midYr,coef);
+  const s4=s.map((v,i)=>v+dt*k3[i]);
+  const k4=jointDeriv(s4,yr+dt/12,coef);
+  return s.map((v,i)=>v+dt/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));
+}
+function runSim(C0, coef){
+  const DT=0.25;               // 一个月 4 步
+  const SUB=Math.round(1/DT);  // 4
+  const months=(2050-2024)*12;
+  let s=[C0,0.18,0.10,51.5,-15,0.12,0.04];
+  const arr=[];
+  for(let m=0;m<months;m++){
+    const yr=2024+m/12;
+    for(let k=0;k<SUB;k++){
+      s=rk4Step(s, yr+k*DT/12, DT, coef);
+      s[0]=Math.min(s[0],7.2);
+      s[1]=clamp(s[1],0,1); s[2]=clamp(s[2],0,1);
+      s[3]=clamp(s[3],30,75); s[4]=clamp(s[4],-70,0);
+      s[5]=clamp(s[5],0,1); s[6]=clamp(s[6],0,1);
+    }
+    arr.push({yr:2024+(m+1)/12, C:s[0], V:s[1], R:s[2], L:s[3], E:s[4], P:s[5], G:s[6], K:2.35+0.5*(s[0]+1.37)});
+  }
+  return arr;
+}
+function jointSim(){
+  if(_jointCache) return _jointCache;   // markDirty() 时失效
+  const coef=M.coupling;
+  let arr=runSim(-1.37,coef);
+  const target=Math.log10(P().anchorHours);
+  const idx=Math.min(arr.length-1,Math.round((2026+10.7/12-2024)*12));
+  const diff=target-arr[idx].C;
+  arr=runSim(-1.37+diff,coef);
+  _jointCache=arr;
+  return arr;
+}
+
+/* ============================================================
+   6. 图表
+   ============================================================ */
+function setupCanvas(cv, cssH){
+  const dpr=window.devicePixelRatio||1;
+  if(!cssH){
+    cssH=parseInt(cv.dataset.baseH,10)||parseInt(cv.getAttribute("height"),10)||Math.round(cv.getBoundingClientRect().height)||200;
+  }
+  cv.dataset.baseH=String(cssH);
+  cv.style.height=cssH+"px";
+  const r=cv.getBoundingClientRect();
+  if(r.width===0) return null;
+  cv.width=Math.round(r.width*dpr);
+  cv.height=Math.round(cssH*dpr);
+  const ctx=cv.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,W:r.width,H:cssH};
+}
+const THRESH=[{h:8,label:"1 天"},{h:40,label:"1 周"},{h:200,label:"1 个月"},{h:2000,label:"1 年"},{h:20000,label:"10 年"},{h:100000,label:"100 年"}];
+
+/* 参数级蒙特卡洛带：倍增天数取 CI 均匀分布，假设事件倍率 ×U(0.85,1.2)，
+   240 个样本取 p10–p90。结果按 markDirty 缓存，只在参数变化时重算。 */
+function mcBand(){
+  if(_mcBand) return _mcBand;
+  const N=240, rnd=mulberry32(20261210);
+  const p=P(), a=d(p.anchorDate), anchorYr=yearOf(a);
+  const evs=M.events.filter(e=>evActive(e)&&e.target==="capability"&&effDate(e)>a)
+    .map(e=>({y:yearOf(effDate(e)), m:e.mult, fact:e.status!=="assumed"}))
+    .sort((x,y)=>x.y-y.y);
+  const grid=[]; for(let y=2024;y<=2036.0001;y+=0.25) grid.push(y);
+  const per=grid.map(()=>[]);
+  for(let i=0;i<N;i++){
+    const ddY=p.doubleDays*(0.67+0.69*rnd())/365.25;  // 倍增天数 → 年
+    const je=evs.map(e=>({y:e.y, m:e.m*(e.fact?1:(0.85+0.35*rnd()))}));
+    let cur=anchorYr, speed=1, acc=0, ei=0;
+    grid.forEach((y,gi)=>{
+      /* 锚点前：与 capDoublings 一致，按负倍增直接回插 */
+      if(y<=anchorYr){ per[gi].push(Math.log10(p.anchorHours)+(y-anchorYr)/ddY*Math.log10(2)); return; }
+      while(ei<je.length && je[ei].y<y){ acc+=((je[ei].y-cur)/ddY)*speed; cur=je[ei].y; speed*=je[ei].m; ei++; }
+      per[gi].push(Math.log10(p.anchorHours)+ (acc+((y-cur)/ddY)*speed)*Math.log10(2));
+    });
+  }
+  const q=(arr,frac)=>{ const b=arr.slice().sort((x,y)=>x-y); return b[Math.floor(frac*(b.length-1))]; };
+  _mcBand={
+    grid,
+    p10:per.map(v=>Math.pow(10,q(v,0.10))),
+    p50:per.map(v=>Math.pow(10,q(v,0.50))),
+    p90:per.map(v=>Math.pow(10,q(v,0.90)))
+  };
+  return _mcBand;
+}
+function mcCross(h){
+  const b=mcBand();
+  const f=arr=>{ for(let i=0;i<b.grid.length;i++) if(arr[i]>=h) return b.grid[i]; return null; };
+  return {p10:f(b.p10), p50:f(b.p50), p90:f(b.p90)};
+}
+
+function drawMain(){
+  const cv=document.getElementById("mainChart");
+  const s=setupCanvas(cv,420); if(!s) return;
+  const {ctx,W,H}=s;
+  const pad={l:58,r:14,t:14,b:30};
+  const x0=2024,x1=2036, ymin=0,ymax=7;
+  const X=y=>pad.l+(y-x0)/(x1-x0)*(W-pad.l-pad.r);
+  const Y=h=>pad.t+(1-(Math.log10(Math.max(h,1))-ymin)/(ymax-ymin))*(H-pad.t-pad.b);
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle="#0d1119"; ctx.fillRect(pad.l,pad.t,W-pad.l-pad.r,H-pad.t-pad.b);
+
+  ctx.strokeStyle="#1b2232"; ctx.lineWidth=1;
+  ctx.font="10px "+getComputedStyle(document.body).fontFamily;
+  ctx.fillStyle="#5c6579"; ctx.textAlign="right"; ctx.textBaseline="middle";
+  for(let e=0;e<=7;e++){
+    const y=Y(Math.pow(10,e));
+    if(y<pad.t-1||y>H-pad.b+1) continue;
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke();
+    const lbl=e===0?"1h":e===7?"10M":e===6?"1M":e<=2?Math.pow(10,e)+"h":Math.pow(10,e-3)+"k";
+    ctx.fillText(lbl,pad.l-8,y);
+  }
+  ctx.textAlign="center"; ctx.textBaseline="top";
+  for(let yr=2024;yr<=2036;yr++){
+    const x=X(yr);
+    ctx.strokeStyle=yr%2===0?"#1b2232":"#151b28";
+    ctx.beginPath(); ctx.moveTo(x,pad.t); ctx.lineTo(x,H-pad.b); ctx.stroke();
+    if(yr%2===0){ ctx.fillStyle="#5c6579"; ctx.fillText(yr,x,H-pad.b+8); }
+  }
+  const today=d(P().anchorDate), xt=X(yearOf(today));
+  ctx.strokeStyle="#3a4560"; ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(xt,pad.t); ctx.lineTo(xt,H-pad.b); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle="#8b94a7"; ctx.textAlign="left"; ctx.textBaseline="top"; ctx.fillText("今天",xt+4,H-pad.b-16);
+
+  ctx.textAlign="left"; ctx.textBaseline="middle";
+  for(const t of THRESH){
+    const y=Y(t.h);
+    ctx.strokeStyle="#4a3a1e"; ctx.setLineDash([2,5]);
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle="#b07a2e"; ctx.font="10px "+getComputedStyle(document.body).fontFamily;
+    ctx.fillText(t.label,pad.l+6,y-1);
+  }
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(pad.l,pad.t,W-pad.l-pad.r,H-pad.t-pad.b); ctx.clip();
+
+  const pts=[],fpts=[];
+  for(let y=x0;y<=x1;y+=0.05){
+    const dt=dateOfYear(y);
+    pts.push({x:X(y),lo:Y(T50band(dt,1.36)),hi:Y(T50band(dt,0.673)),v:Y(T50(dt))});
+    fpts.push({x:X(y),v:Y(T50Facts(dt))});
+  }
+
+  // 蒙特卡洛带（参数级不确定性，画在最底层）
+  const mb=mcBand();
+  const up=[],dn=[];
+  mb.grid.forEach((yr,i)=>{
+    if(yr<x0||yr>x1) return;
+    up.push({x:X(yr),y:Y(mb.p90[i])});
+    dn.push({x:X(yr),y:Y(mb.p10[i])});
+  });
+  if(up.length>1){
+    ctx.beginPath();
+    up.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+    for(let i=dn.length-1;i>=0;i--) ctx.lineTo(dn[i].x,dn[i].y);
+    ctx.closePath();
+    ctx.fillStyle="rgba(79,209,197,0.05)"; ctx.fill();
+    ctx.strokeStyle="#2f7f78"; ctx.lineWidth=1; ctx.setLineDash([2,4]); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  ctx.beginPath();
+  pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.hi):ctx.moveTo(p.x,p.hi));
+  for(let i=pts.length-1;i>=0;i--) ctx.lineTo(pts[i].x,pts[i].lo);
+  ctx.closePath();
+  const grad=ctx.createLinearGradient(0,pad.t,0,H-pad.b);
+  grad.addColorStop(0,"rgba(79,209,197,0.04)"); grad.addColorStop(1,"rgba(79,209,197,0.13)");
+  ctx.fillStyle=grad; ctx.fill();
+
+  if(includeAssumed){
+    ctx.beginPath(); fpts.forEach((p,i)=>i?ctx.lineTo(p.x,p.v):ctx.moveTo(p.x,p.v));
+    ctx.strokeStyle="#79839a"; ctx.lineWidth=1.4; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.v):ctx.moveTo(p.x,p.v));
+  ctx.strokeStyle="#4fd1c5"; ctx.lineWidth=2.2; ctx.stroke();
+
+  ctx.fillStyle="#b794f4"; ctx.font="9px "+getComputedStyle(document.body).fontFamily;
+  ctx.textAlign="right"; ctx.textBaseline="top";
+  ctx.fillText("事件时点", W-pad.r-4, pad.t+6);
+  ctx.textAlign="left";
+  M.events.filter(evActive).forEach(e=>{
+    const y=yearOf(effDate(e)); if(y<x0||y>x1) return;
+    const x=X(y), isFact=e.status==="fact";
+    if(isFact){
+      ctx.strokeStyle="#7c5cff"; ctx.globalAlpha=0.3;
+      ctx.beginPath(); ctx.moveTo(x,pad.t); ctx.lineTo(x,pad.t+10); ctx.stroke();
+      ctx.globalAlpha=1;
+      ctx.fillStyle="#7c5cff"; ctx.beginPath(); ctx.arc(x,pad.t+4,2.4,0,7); ctx.fill();
+    }else{
+      ctx.strokeStyle="#b794f4"; ctx.globalAlpha=0.15; ctx.setLineDash([3,5]);
+      ctx.beginPath(); ctx.moveTo(x,pad.t+6); ctx.lineTo(x,H-pad.b); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha=1;
+      ctx.fillStyle="#b794f4"; ctx.beginPath(); ctx.arc(x,pad.t+4,3,0,7); ctx.fill();
+    }
+  });
+
+  const curH=T50(today);
+  ctx.beginPath(); ctx.arc(xt,Y(curH),4.5,0,7); ctx.fillStyle="#4fd1c5"; ctx.fill();
+  ctx.strokeStyle="#0b0e14"; ctx.lineWidth=2; ctx.stroke();
+
+  THRESH.forEach(t=>{
+    const dt=dateAtHours(t.h), y=yearOf(dt);
+    if(y<x0||y>x1) return;
+    ctx.beginPath(); ctx.arc(X(y),Y(t.h),3,0,7); ctx.fillStyle="#f6ad55"; ctx.fill();
+  });
+  ctx.restore();
+  cv._meta={pad,x0,x1,W,H};
+}
+
+function drawMini(cv,fn,opt){
+  const s=setupCanvas(cv,46); if(!s) return;
+  const {ctx,W,H}=s, pad={l:2,r:2,t:6,b:4}, x0=2024,x1=2036;
+  const isLog=!!(opt&&opt.log), tf=v=>isLog?Math.log10(Math.max(v,1e-6)):v;
+  const vals=[]; for(let y=x0;y<=x1;y+=0.1) vals.push(tf(fn(dateOfYear(y))));
+  let mn=Math.min(...vals), mx=Math.max(...vals);
+  if(opt&&opt.zero!==undefined&&!isLog) mn=Math.min(mn,tf(opt.zero));
+  const span=(mx-mn)||1; mn-=span*0.08; mx+=span*0.08;
+  const X=y=>pad.l+(y-x0)/(x1-x0)*(W-pad.l-pad.r);
+  const Y=v=>pad.t+(1-(tf(v)-mn)/(mx-mn))*(H-pad.t-pad.b);
+  if(opt&&opt.zero!==undefined&&!isLog){
+    ctx.strokeStyle="#2a3346"; ctx.setLineDash([2,3]);
+    ctx.beginPath(); ctx.moveTo(pad.l,Y(opt.zero)); ctx.lineTo(W-pad.r,Y(opt.zero)); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const xt=X(yearOf(d(P().anchorDate)));
+  ctx.strokeStyle="#2a3346"; ctx.beginPath(); ctx.moveTo(xt,pad.t); ctx.lineTo(xt,H-pad.b); ctx.stroke();
+  ctx.beginPath(); let first=true;
+  for(let y=x0;y<=x1;y+=0.1){ const x=X(y), yy=Y(fn(dateOfYear(y))); first?(ctx.moveTo(x,yy),first=false):ctx.lineTo(x,yy); }
+  ctx.strokeStyle=(opt&&opt.color)||"#4fd1c5"; ctx.lineWidth=1.8; ctx.stroke();
+  ctx.lineTo(X(x1),H-pad.b); ctx.lineTo(X(x0),H-pad.b); ctx.closePath();
+  ctx.fillStyle="rgba(79,209,197,0.08)"; ctx.fill();
+}
+
+function drawLines(cv, series, opt){
+  const s=setupCanvas(cv, opt&&opt.height||190); if(!s) return;
+  const {ctx,W,H}=s, pad={l:34,r:10,t:16,b:20};
+  const x0=opt.x0||2024, x1=opt.x1||2050;
+  const isLog=!!(opt&&opt.log);
+  const loV=opt&&opt.yminV!==undefined?(isLog?Math.log10(opt.yminV):opt.yminV):-Infinity;
+  const hiV=opt&&opt.ymaxV!==undefined?(isLog?Math.log10(opt.ymaxV):opt.ymaxV):Infinity;
+  const all=[];
+  series.forEach(se=>se.pts.forEach(p=>{ const t=isLog?Math.log10(Math.max(p[1],1e-6)):p[1]; all.push(clamp(t,loV,hiV)); }));
+  let mn=Math.min(...all), mx=Math.max(...all);
+  if(!isFinite(mn)||!isFinite(mx)){ mn=0; mx=1; }
+  if(mx-mn<1e-6) mx=mn+1;
+  const span=mx-mn; mn-=span*0.08; mx+=span*0.08;
+  const X=y=>pad.l+(y-x0)/(x1-x0)*(W-pad.l-pad.r);
+  const Y=v=>{ let t=isLog?Math.log10(Math.max(v,1e-6)):v; t=clamp(t,loV,hiV); return pad.t+(1-(t-mn)/(mx-mn))*(H-pad.t-pad.b); };
+
+  ctx.strokeStyle="#1b2232";
+  for(let i=0;i<=4;i++){
+    const y=pad.t+(H-pad.t-pad.b)*i/4;
+    ctx.beginPath(); ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke();
+  }
+  if(opt&&opt.hline){
+    const hy=Y(opt.hline.v);
+    ctx.strokeStyle="#f56565"; ctx.lineWidth=1; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(pad.l,hy); ctx.lineTo(W-pad.r,hy); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle="#f56565"; ctx.font="9px "+getComputedStyle(document.body).fontFamily;
+    ctx.textAlign="right"; ctx.textBaseline="bottom";
+    ctx.fillText(opt.hline.label||"",W-pad.r-2,hy-3);
+  }
+  ctx.fillStyle="#5c6579"; ctx.font="9px "+getComputedStyle(document.body).fontFamily;
+  ctx.textAlign="center"; ctx.textBaseline="top";
+  for(let yy=x0;yy<=x1;yy+=5){ const x=X(yy); if(x>pad.l+10&&x<W-pad.r-10) ctx.fillText(yy,x,H-pad.b+3); }
+
+  series.forEach(se=>{
+    ctx.beginPath(); let first=true;
+    se.pts.forEach(p=>{ const x=X(p[0]), y=Y(p[1]); first?(ctx.moveTo(x,y),first=false):ctx.lineTo(x,y); });
+    ctx.strokeStyle=se.color; ctx.lineWidth=se.width||1.8;
+    if(se.dash) ctx.setLineDash([4,4]);
+    ctx.stroke(); ctx.setLineDash([]);
+  });
+
+  if(opt&&opt.labels){
+    let lx=pad.l+2;
+    ctx.textAlign="left"; ctx.textBaseline="middle";
+    opt.labels.forEach(([txt,col])=>{
+      ctx.fillStyle=col; ctx.fillRect(lx,7,9,3);
+      ctx.fillStyle="#8b94a7"; ctx.font="10px "+getComputedStyle(document.body).fontFamily;
+      ctx.fillText(txt,lx+13,9);
+      lx+=ctx.measureText(txt).width+26;
+    });
+  }
+}
+
+/* ============================================================
+   7. 渲染：总览
+   ============================================================ */
+function renderKPI(){
+  const now=d(P().anchorDate), cur=T50(now);
+  document.getElementById("k-t50").textContent=fmtHours(cur);
+  document.getElementById("k-t50n").textContent="≈ "+(cur/8).toFixed(1)+" 个工作日 · "+fmtDate(now);
+  document.getElementById("k-200").textContent=fmtDate(dateAtHours(200));
+  const mc=mcCross(200);
+  const mcLo=mc.p90&&mc.p10?Math.min(mc.p10,mc.p90):null, mcHi=mc.p90&&mc.p10?Math.max(mc.p10,mc.p90):null;
+  document.getElementById("k-200n").textContent=
+    "≈ 一个月的全职工作 · MC 带内 "+(mcLo?fmtDate(dateOfYear(mcLo)):"—")+" – "+(mcHi?fmtDate(dateOfYear(mcHi)):"—");
+  const res=M.events.find(e=>e.id==="a1")||M.events.find(e=>e.tag==="RSI"&&e.status==="assumed");
+  document.getElementById("k-res").textContent=res?fmtDate(effDate(res)):"—";
+  const ls=laborShare(now);
+  document.getElementById("k-ls").textContent=ls.toFixed(1)+"%";
+}
+function renderVerdict(){
+  const j=judge();
+  const el=document.getElementById("verdict-title"), note=document.getElementById("verdict-note");
+  el.textContent=j.f1;
+  el.style.color=j.f1c==="am"?"var(--amber)":j.f1c==="cy"?"var(--cyan)":"var(--blue)";
+  note.innerHTML="判断/验证自动化度 <b>"+j.judgment.toFixed(0)+"/100</b>；责任：<b>"+j.f2+"</b>；算力：<b>"+j.f3+"</b>；再分配：<b>"+j.f4+"</b>。默认路径因此是<b>分裂经济 + 租金社会</b>——除非 F1 的判断域被打开，或 F3 发生政治干预。";
+}
+function renderForkMini(){
+  const j=judge();
+  document.getElementById("forkMini").innerHTML=[
+    {k:"F1 验证自动化",v:j.f1,c:j.f1c},{k:"F2 责任归属",v:j.f2,c:j.f2c},
+    {k:"F3 算力归属",v:j.f3,c:j.f3c},{k:"F4 再分配",v:j.f4,c:j.f4c}
+  ].map(it=>'<div class="card"><div style="font-size:11px;color:var(--mut)">'+it.k+'</div><div style="margin-top:8px"><span class="tag '+it.c+'">'+it.v+'</span></div></div>').join("");
+}
+function renderRibbon(){
+  const evs=M.events.filter(evActive).slice().sort((a,b)=>effDate(a)-effDate(b));
+  document.getElementById("ribbon").innerHTML=evs.map(e=>{
+    const assumed=e.status==="assumed";
+    return '<div class="evcard '+(assumed?"assumed":"")+'" data-ev="'+e.id+'">'+
+      '<div class="d">'+fmtDate(effDate(e))+' · '+e.tag+(assumed?" · 假设":"")+'</div>'+
+      '<div class="t">'+esc(e.title)+'</div>'+
+      '<div class="x">'+esc(e.desc)+'</div></div>';
+  }).join("");
+  document.querySelectorAll("[data-ev]").forEach(el=>{
+    el.onclick=()=>{ document.querySelector('[data-tab="events"]').click(); };
+  });
+}
+
+/* ============================================================
+   8. 渲染：事件页
+   ============================================================ */
+function renderEventsPage(){
+  const facts=M.events.filter(e=>e.status==="fact").sort((a,b)=>effDate(a)-effDate(b));
+  const assumed=M.events.filter(e=>e.status==="assumed").sort((a,b)=>effDate(a)-effDate(b));
+  const li=e=>'<div class="tli '+(e.status==="assumed"?"assumed":"")+'">'+
+    '<div class="d">'+fmtDate(effDate(e))+' · '+e.tag+'</div>'+
+    '<div class="t">'+esc(e.title)+'</div><div class="x">'+esc(e.desc)+'</div></div>';
+  document.getElementById("factList").innerHTML=facts.map(li).join("");
+  document.getElementById("assumedList").innerHTML=assumed.map(li).join("");
+
+  const resDate=assumed.find(e=>e.id==="a1")?effDate(assumed.find(e=>e.id==="a1")):null;
+  const rungs=[
+    {id:"R1",name:"代码自举",date:"2026-02",state:"done",x:"模型写出的代码被用于自身训练、部署与评测。",ev:"GPT-5.3 Codex"},
+    {id:"R2",name:"研究任务",date:"2026-09",state:"done",x:"明确定义的 4–8 小时研究任务可零人工完成（35%）。",ev:"自动研究实习生"},
+    {id:"R3",name:"AI Researcher",date:resDate?fmtDate(resDate):"—",state:resDate&&resDate<=d(P().anchorDate)?"done":"next",x:"端到端闭环：选题 → 实验 → 分析 → 写作，人类只定方向。",ev:"AI Researcher v1"},
+    {id:"R4",name:"Superhuman AI Researcher",date:"2027-07",state:"fore",x:"公司宁愿解雇所有人类研究员。七种外推方法的中位数。",ev:"AIFP Q3.5"},
+    {id:"R5",name:"TED-AI",date:"2028–29",state:"fore",x:"可自动化几乎所有白领工作；35–65% 概率在 2028 年前。",ev:"AIFP Q3.5"},
+    {id:"R6",name:"递归加速",date:"2029–31",state:"far",x:"改进反哺自身，使整体能力曲线出现二次弯折。",ev:"尚未观测"}
+  ];
+  const color={done:"var(--cyan)",next:"var(--amber)",fore:"var(--blue)",far:"var(--dim)"};
+  document.getElementById("ladder").innerHTML=rungs.map(r=>
+    '<div class="rung"><div class="rn">'+r.id+'</div>'+
+    '<div><div class="rt"><span class="dot-state" style="background:'+color[r.state]+'"></span>'+r.name+'</div>'+
+    '<div class="rx">'+r.x+'</div></div>'+
+    '<div class="rd" style="color:'+color[r.state]+'">'+r.date+'</div></div>'
+  ).join("");
+
+  const shift=P().researchShift;
+  const extraDoublings=Math.abs(shift)*30.44/P().doubleDays;
+  const mult=Math.pow(2,extraDoublings);
+  document.getElementById("resSummary").innerHTML=
+    '<div class="hint">当前设定下，AI Researcher 出现在 <b style="color:var(--cyan)">'+
+    (resDate?fmtDate(resDate):"—")+'</b>。'+
+    (shift? '相对基准'+(shift<0?"提前":"推迟")+Math.abs(shift)+' 个月，相当于多/少了约 <b>'+extraDoublings.toFixed(1)+'</b> 个倍增（能力约 '+(shift<0?mult.toFixed(0)+'×':'1/'+mult.toFixed(0))+'）。':'基准时点 = 2027-03。')+
+    '</div>';
+
+  const rs=document.getElementById("p-researchShift");
+  if(rs){
+    if(document.activeElement!==rs) rs.value=P().researchShift;
+    rs.oninput=()=>{ P().researchShift=parseInt(rs.value,10)||0; save(); renderAllSoon(); };
+  }
+}
+
+/* ============================================================
+   9. 技能树
+   ============================================================ */
+const NODES=[
+  {id:"s0",x:20,y:360,w:140,h:74,track:"cap",yr:"2024–26",name:["会生成","不负责"],
+   cond:"当前状态（起点）",ev:"T50 27h；瓶颈是验证成本。",outcome:"整个推演的起点"},
+  {id:"s1",x:175,y:360,w:140,h:74,track:"cap",yr:"2026–28",name:["验证者","经济"],
+   cond:"判断力成为稀缺资源",ev:"22–25 岁高暴露就业 −19%。",outcome:"分叉出 F1 两条支线"},
+  {id:"f1a",x:330,y:250,w:140,h:74,track:"cap",yr:"≈2027",name:["验证自动化","（F1 正向）"],
+   cond:"eval / 形式化验证可规模化",ev:"可验证域倍增 1.65 月；机器审机器错误率下降。",outcome:"解锁 S2 与 RSI",
+   note:"F1 不是二选一：可验证域自动化与判断域停滞可以同时发生。两者并存，就是本页判读的「分裂经济」。"},
+  {id:"f1b",x:330,y:490,w:140,h:74,track:"dead",yr:"≈2027",name:["判断停滞","（F1 负向）"],
+   cond:"验证无法规模化",ev:"难验证域显著慢于可验证域。",outcome:"进入人机混编支线（终点）",
+   note:"F1 不是二选一：它与「验证自动化」并存时，正是分裂经济；只有当它单独成立时，才走向人机混编支线。"},
+  {id:"s2",x:480,y:250,w:140,h:74,track:"org",yr:"2028–31",name:["数字劳动力"],
+   cond:"可审计 agent + 按结果计费",ev:"企业边界收缩，按任务计费出现。",outcome:"分叉出 F2；并为 S3 提供基础设施"},
+  {id:"rsi",x:480,y:110,w:140,h:74,track:"org",yr:"2027–29",name:["研究自动化","（SAR）"],
+   cond:"研究闭环 + 自动验证",ev:"AIFP 七种方法中位数 2027-07。",outcome:"S3 的直接前提"},
+  {id:"s1p",x:480,y:490,w:140,h:74,track:"dead",yr:"2028+",name:["人机混编","（支线终点）"],
+   cond:"F1 负向",ev:"生产率提升但结构不变。",outcome:"无后续节点"},
+  {id:"f2a",x:630,y:180,w:140,h:74,track:"inst",yr:"≈2030",name:["责任市场","（F2 正向）"],
+   cond:"AI 责任保险 + 归责判例",ev:"保险与判例成型（尚未发生）。",outcome:"改变 S3 的形态：加速、分散"},
+  {id:"f2b",x:630,y:320,w:140,h:74,track:"inst",yr:"≈2030",name:["人类担责","（F2 负向）"],
+   cond:"监管要求自然人担责",ev:"无保险市场；完全自主研发 0%。",outcome:"改变 S3 的形态：合规成本↑、巨头集中"},
+  {id:"s3",x:780,y:250,w:140,h:74,track:"org",yr:"2031–35",name:["科研自动化"],
+   cond:"S2 与 RSI 同时成立",ev:"研发边际成本崩塌。",outcome:"分叉出 F3；并通向 S4"},
+  {id:"f3a",x:780,y:480,w:140,h:74,track:"inst",yr:"≈2033",name:["公共算力","（F3 正向）"],
+   cond:"政治干预：算力税 / 主权基金",ev:"≥3 国设立主权基金（尚未发生）。",outcome:"改变 S4 的形态：分红"},
+  {id:"f3b",x:930,y:480,w:140,h:74,track:"inst",yr:"≈2033",name:["私人算力","（F3 负向）"],
+   cond:"无干预，资本自由配置",ev:"capex 占 GDP 2.5%，几乎全私人。",outcome:"改变 S4 的形态：租金"},
+  {id:"s4",x:930,y:280,w:140,h:74,track:"org",yr:"2035–45",name:["生产闭环"],
+   cond:"能源、制造、许可跟得上",ev:"物质成本下降，劳动换收入失效。",outcome:"分叉出 F4"},
+  {id:"f4a",x:1080,y:150,w:130,h:64,track:"inst",yr:"≈2038",name:["及时再分配"],
+   cond:"政治反应 <10 年",ev:"劳动份额跌势在 2028 前放缓（未发生）。",outcome:"S5 的形态：平稳过渡"},
+  {id:"f4b",x:1080,y:480,w:130,h:64,track:"inst",yr:"≈2038",name:["滞后再分配"],
+   cond:"政治反应 15–30 年",ev:"份额持续下探，民粹上升（默认路径）。",outcome:"S5 的形态：动荡期"},
+  {id:"s5",x:1215,y:320,w:75,h:64,track:"cap",yr:"2045+",name:["意义","经济"],
+   cond:"S4 完成后的长期形态",ev:"稀缺转为在场、关系、被信任。",outcome:"终点"}
+];
+
+/* 硬依赖：必须满足，才可能解锁 */
+const HARD=[
+  ["s0","s1"],["s1","f1a"],["s1","f1b"],
+  ["f1a","s2"],["f1a","rsi"],["f1b","s1p"],
+  ["s2","f2a"],["s2","f2b"],["s2","s3"],["rsi","s3"],
+  ["s3","f3a"],["s3","f3b"],["s3","s4"],
+  ["s4","f4a"],["s4","f4b"],["s4","s5"]
+];
+/* 形态影响：不决定「是否发生」，只决定「以什么形式发生」 */
+const MOD=[
+  ["f2a","s3"],["f2b","s3"],
+  ["f3a","s4"],["f3b","s4"],
+  ["f4a","s5"],["f4b","s5"]
+];
+const TRACK={cap:"#4fd1c5",org:"#63b3ed",inst:"#b794f4",dead:"#f56565"};
+const STATE_LABEL={done:"已解锁",active:"进行中",locked:"未解锁",alt:"备选分支"};
+let treeYear=null, treeSel="s1";
+
+/* 互斥分叉：同一组内只能走一条，另一条标为「备选」 */
+const EXCL={F2:["f2a","f2b"],F3:["f3a","f3b"],F4:["f4a","f4b"]};
+function chosenBranch(group){
+  if(group==="F2") return M.flags.responsibilityInsurance?"f2a":"f2b";
+  if(group==="F3") return M.flags.publicComputeFunds>=3?"f3a":"f3b";
+  if(group==="F4") return M.flags.redistributionActive?"f4a":"f4b";
+  return null;
+}
+
+function yearsOf(n){
+  const m=(n.yr.match(/(\d{4})(?:[–-](\d{2}))?/)||[]);
+  const st=parseInt(m[1]||"2026",10);
+  const en=m[2]?Math.floor(st/100)*100+parseInt(m[2],10):st;
+  return [st,en];
+}
+function parentsOf(id){ return HARD.filter(e=>e[1]===id).map(e=>e[0]); }
+function childrenOf(id){ return HARD.filter(e=>e[0]===id).map(e=>e[1]); }
+function modChildrenOf(id){ return MOD.filter(e=>e[0]===id).map(e=>e[1]); }
+
+function computeStates(nowYr){
+  const byId={}; NODES.forEach(n=>byId[n.id]=n);
+  const order=NODES.slice().sort((a,b)=>yearsOf(a)[0]-yearsOf(b)[0]).map(n=>n.id);
+  const state={};
+  for(const id of order){
+    const n=byId[id], y=yearsOf(n);
+    const depsOK=parentsOf(id).every(p=>state[p]==="done"||state[p]==="active");
+    if(y[0]>nowYr || !depsOK) state[id]="locked";
+    else if(y[1]<=nowYr) state[id]="done";
+    else state[id]="active";
+  }
+  // 互斥组：未被选中的分支标为备选
+  Object.keys(EXCL).forEach(g=>{
+    const pick=chosenBranch(g);
+    EXCL[g].forEach(id=>{
+      if(id!==pick && (state[id]==="done"||state[id]==="active")) state[id]="alt";
+    });
+  });
+  return state;
+}
+
+function validateTree(){
+  const known=new Set(NODES.map(n=>n.id));
+  const errs=[];
+  HARD.concat(MOD).forEach(([a,b])=>{
+    if(!known.has(a)) errs.push("边起点不存在："+a);
+    if(!known.has(b)) errs.push("边终点不存在："+b);
+  });
+  // 环检测
+  const adj={}; known.forEach(i=>adj[i]=[]);
+  HARD.forEach(([a,b])=>{ if(adj[a]) adj[a].push(b); });
+  const color={}; let cyc=false;
+  const dfs=(u)=>{ color[u]=1; for(const v of adj[u]||[]){ if(color[v]===1) cyc=true; else if(!color[v]) dfs(v); } color[u]=2; };
+  known.forEach(i=>{ if(!color[i]) dfs(i); });
+  if(cyc) errs.push("检测到环");
+  // 非根节点必须有硬前置
+  const has={}; HARD.forEach(([a,b])=>has[b]=(has[b]||0)+1);
+  NODES.forEach(n=>{ if(n.id!=="s0"&&!has[n.id]) errs.push("缺少硬前置："+n.id); });
+  // 可达性
+  const seen={}; const walk=(u)=>{ if(seen[u])return; seen[u]=1; (adj[u]||[]).forEach(walk); };
+  walk("s0");
+  NODES.forEach(n=>{ if(!seen[n.id]) errs.push("从起点不可达："+n.id); });
+  // 互斥组完整性
+  Object.keys(EXCL).forEach(g=>{
+    const ids=EXCL[g];
+    if(ids.length!==2) errs.push("互斥组 "+g+" 必须有 2 个分支");
+    ids.forEach(id=>{ if(!known.has(id)) errs.push("互斥组 "+g+" 含不存在的节点："+id); });
+  });
+  return errs;
+}
+
+const ROW_ORDER={3:["rsi","s2","s1p"]};
+let treeOrders=null, showCrit=false;
+const SIM={runs:0,crit:{},samples:{},s5:null,boost:{},combos:{}};
+const BY_ID={}; NODES.forEach(n=>BY_ID[n.id]=n);
+const LAG={"f2a>s3":-0.15,"f2b>s3":0.35,"f3a>s4":0.5,"f3b>s4":0.1};
+const BASE_DUR={};
+NODES.forEach(n=>{
+  if(n.id==="s0"){ BASE_DUR[n.id]=0; return; }
+  const ps=parentsOf(n.id);
+  const pb=ps.length?Math.max(...ps.map(p=>yearsOf(BY_ID[p])[0])):yearsOf(n)[0]-2;
+  BASE_DUR[n.id]=Math.max(0.5, yearsOf(n)[0]-pb);
+});
+
+function defaultOrders(){
+  const depth={}; NODES.forEach(n=>depth[n.id]=0);
+  const edges=HARD.concat(MOD);
+  for(let it=0;it<NODES.length+4;it++){
+    let changed=false;
+    for(const [a,b] of edges){ if(depth[b]<depth[a]+1){ depth[b]=depth[a]+1; changed=true; } }
+    if(!changed) break;
+  }
+  const rows={};
+  NODES.forEach(n=>{ (rows[depth[n.id]]=rows[depth[n.id]]||[]).push(n.id); });
+  Object.keys(ROW_ORDER).forEach(k=>{
+    const want=ROW_ORDER[k];
+    rows[k].sort((a,b)=>want.indexOf(a)-want.indexOf(b));
+  });
+  return rows;
+}
+function buildPos(orders){
+  const W=900, TOP=26, GAP=146, NW=150, NH=72;
+  const pos={};
+  Object.keys(orders).forEach(k=>{
+    const arr=orders[k], cnt=arr.length;
+    arr.forEach((id,i)=>{
+      const frac=cnt===1?0.5:(i+1)/(cnt+1);
+      pos[id]={x:W*frac-NW/2, y:TOP+Number(k)*GAP, w:NW, h:NH};
+    });
+  });
+  return pos;
+}
+function layoutTree(){ return buildPos(treeOrders||defaultOrders()); }
+
+/* --- 布局优化：最小化边交叉 --- */
+function permute(a){
+  if(a.length<=1) return [a];
+  const out=[];
+  a.forEach((x,i)=>{ permute(a.slice(0,i).concat(a.slice(i+1))).forEach(p=>out.push([x].concat(p))); });
+  return out;
+}
+function segInt(p1,p2,p3,p4){
+  const d=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  const d1=d(p3,p4,p1), d2=d(p3,p4,p2), d3=d(p1,p2,p3), d4=d(p1,p2,p4);
+  return ((d1>0&&d2<0)||(d1<0&&d2>0)) && ((d3>0&&d4<0)||(d3<0&&d4>0));
+}
+function crossCount(pos){
+  const segs=HARD.concat(MOD).map(([a,b])=>[pos[a],pos[b]]).filter(s=>s[0]&&s[1]);
+  let c=0;
+  for(let i=0;i<segs.length;i++) for(let j=i+1;j<segs.length;j++){
+    if(segs[i][0]===segs[j][0]||segs[i][1]===segs[j][1]) continue;
+    if(segInt(segs[i][0],segs[i][1],segs[j][0],segs[j][1])) c++;
+  }
+  return c;
+}
+function optimizeLayout(){
+  let best=JSON.parse(JSON.stringify(defaultOrders()));
+  let bc=crossCount(buildPos(best));
+  const before=bc;
+  for(let pass=0;pass<4;pass++){
+    let improved=false;
+    Object.keys(best).forEach(k=>{
+      const arr=best[k]; if(arr.length<2) return;
+      permute(arr).forEach(p=>{
+        const cand=JSON.parse(JSON.stringify(best)); cand[k]=p;
+        const c=crossCount(buildPos(cand));
+        if(c<bc){ bc=c; best=cand; improved=true; }
+      });
+    });
+    if(!improved) break;
+  }
+  treeOrders=best;
+  document.getElementById("optInfo").textContent="交叉数："+before+" → "+bc;
+  renderTree();
+}
+
+/* --- 蒙特卡洛 --- */
+function mulberry32(a){
+  return function(){
+    a|=0; a=a+0x6D2B79F5|0;
+    let t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
+}
+function simDepths(){
+  const depth={}; NODES.forEach(n=>depth[n.id]=0);
+  const edges=HARD.concat(MOD);
+  for(let it=0;it<NODES.length+4;it++){
+    let changed=false;
+    for(const [a,b] of edges){ if(depth[b]<depth[a]+1){ depth[b]=depth[a]+1; changed=true; } }
+    if(!changed) break;
+  }
+  return depth;
+}
+const SIM_DEPTH=simDepths();
+const SIM_ORDER=NODES.slice().sort((a,b)=>SIM_DEPTH[a.id]-SIM_DEPTH[b.id]).map(n=>n.id);
+function gateFail(id,gates){
+  if(id==="f1a"&&gates.F1!=="f1a") return true;
+  if(id==="f1b"&&gates.F1!=="f1b") return true;
+  for(const g in EXCL){ if(EXCL[g].includes(id)&&gates[g]!==id) return true; }
+  return false;
+}
+function simOnce(rnd,gates){
+  const t={}; t.s0=yearsOf(BY_ID.s0)[0];
+  for(const id of SIM_ORDER){
+    if(id==="s0") continue;
+    if(gateFail(id,gates)){ t[id]=Infinity; continue; }
+    let ready=-Infinity, ok=true;
+    for(const p of parentsOf(id)){
+      if(!isFinite(t[p])){ ok=false; break; }
+      ready=Math.max(ready,t[p]+(LAG[p+">"+id]||0));
+    }
+    if(!ok){ t[id]=Infinity; continue; }
+    for(const [a,b] of MOD){
+      if(b!==id) continue;
+      if(isFinite(t[a])) ready+=(LAG[a+">"+b]||0);
+    }
+    if(ready===-Infinity) ready=yearsOf(BY_ID[id])[0];
+    const n=BY_ID[id];
+    const sg={cap:0.16,org:0.2,inst:0.3,dead:0.1}[n.track]||0.2;
+    const mult=Math.exp((rnd()+rnd()+rnd()-1.5)*sg*1.4);
+    t[id]=ready+Math.max(0.15,BASE_DUR[id]*mult);
+  }
+  return t;
+}
+function simCritical(t){
+  const path=[]; let cur="s5";
+  while(cur && isFinite(t[cur])){
+    path.push(cur);
+    let best=null,bt=-Infinity;
+    for(const p of parentsOf(cur)){
+      if(!isFinite(t[p]))continue;
+      const c=t[p]+(LAG[p+">"+cur]||0);
+      if(c>bt){bt=c;best=p;}
+    }
+    cur=best;
+  }
+  return path;
+}
+function detTimes(shift){
+  const gates={F1:"f1a",F2:M.flags.responsibilityInsurance?"f2a":"f2b",F3:M.flags.publicComputeFunds>=3?"f3a":"f3b",F4:M.flags.redistributionActive?"f4a":"f4b"};
+  const t={};
+  for(const id of SIM_ORDER){
+    if(gateFail(id,gates)){ t[id]=Infinity; continue; }
+    let ready=-Infinity, ok=true;
+    for(const p of parentsOf(id)){ if(!isFinite(t[p])){ok=false;break;} ready=Math.max(ready,t[p]+(LAG[p+">"+id]||0)); }
+    if(!ok){ t[id]=Infinity; continue; }
+    for(const [a,b] of MOD){ if(b!==id)continue; if(isFinite(t[a])) ready=Math.max(ready,t[a]+(LAG[a+">"+b]||0)); }
+    if(ready===-Infinity) ready=0;
+    let base=yearsOf(BY_ID[id])[0];
+    if(shift&&shift.id===id) base+=shift.d;
+    t[id]=Math.max(base,ready);
+  }
+  return t;
+}
+function s5Of(t){ return isFinite(t.s5)?t.s5:null; }
+function runTreeSim(N){
+  N=N||8000;
+  const btn=document.getElementById("simBtn");
+  const rnd=mulberry32(20261208);
+  const samples={}; NODES.forEach(n=>samples[n.id]=[]);
+  const crit={}; NODES.forEach(n=>crit[n.id]=0);
+  const s5=[]; const combos={};
+  let reached=0, r=0;
+  const CHUNK=400;
+  function chunk(){
+    const end=Math.min(N,r+CHUNK);
+    for(;r<end;r++){
+      const gates={F1:rnd()<0.65?"f1a":"f1b",F2:rnd()<0.45?"f2a":"f2b",F3:rnd()<0.35?"f3a":"f3b",F4:rnd()<0.30?"f4a":"f4b"};
+      const t=simOnce(rnd,gates);
+      NODES.forEach(n=>{ if(isFinite(t[n.id])) samples[n.id].push(t[n.id]); });
+      if(isFinite(t.s5)){
+        s5.push(t.s5); reached++;
+        const key=gates.F1+"/"+gates.F2+"/"+gates.F3+"/"+gates.F4; combos[key]=(combos[key]||0)+1;
+        const path=simCritical(t);
+        const total=path.reduce((a,id)=>a+(BASE_DUR[id]||0),0)||1;
+        path.forEach(id=>{ crit[id]+=(BASE_DUR[id]||0)/total; });
+      }
+    }
+    if(btn&&r<N){ btn.textContent="运行中… "+Math.round(r/N*100)+"%"; setTimeout(chunk,0); return; }
+    NODES.forEach(n=>{ crit[n.id]=crit[n.id]/Math.max(1,reached)*100; });
+    const q=(a,p)=>{ if(!a.length) return null; const b=a.slice().sort((x,y)=>x-y); return b[Math.floor(p*(b.length-1))]; };
+    SIM.runs=N; SIM.crit=crit; SIM.samples=samples; SIM.combos=combos;
+    SIM.s5={n:s5.length,p10:q(s5,0.1),p50:q(s5,0.5),p90:q(s5,0.9)};
+    if(btn) btn.textContent="重新模拟";
+    renderSim();
+    if(showCrit) renderTree();
+  }
+  chunk();
+}
+function renderSim(){
+  const el=document.getElementById("simKpi");
+  if(!el) return;
+  if(!SIM.runs){ el.innerHTML='<div class="hint" style="grid-column:1/-1">点右上角「运行模拟」开始：8,000 次蒙特卡洛。</div>'; return; }
+  const N=SIM.runs;
+  const pBy=y=>SIM.samples.s5.filter(v=>v<=y).length/N;
+  const topId=NODES.map(n=>n.id).sort((a,b)=>SIM.crit[b]-SIM.crit[a])[0];
+  const f1=fmt=>fmt==null?"—":fmt.toFixed(1);
+  el.innerHTML=[
+    {l:"S5 ≤ 2045",v:(pBy(2045)*100).toFixed(0)+"%",n:"终局到达概率"},
+    {l:"S5 ≤ 2050",v:(pBy(2050)*100).toFixed(0)+"%",n:"含延迟"},
+    {l:"S5 中位数",v:f1(SIM.s5.p50),n:"p10–p90 "+f1(SIM.s5.p10)+"–"+f1(SIM.s5.p90)},
+    {l:"头号瓶颈",v:BY_ID[topId].name.join(""),n:SIM.crit[topId].toFixed(0)+"% 时间占比"}
+  ].map(k=>'<div class="card kpi" style="padding:12px"><div class="lab">'+k.l+'</div><div class="val" style="font-size:20px">'+k.v+'</div><div class="note">'+k.n+'</div></div>').join("");
+
+  const q=(a,p)=>{ if(!a.length)return null; const b=a.slice().sort((x,y)=>x-y); return b[Math.floor(p*(b.length-1))]; };
+  const rows=NODES.map(n=>{
+    const s=SIM.samples[n.id];
+    return {id:n.id,name:n.name.join(""),crit:SIM.crit[n.id]/100,p10:q(s,0.1),p50:q(s,0.5),p90:q(s,0.9),p:s.length/N,dur:BASE_DUR[n.id]};
+  }).sort((a,b)=>b.crit-a.crit).slice(0,10);
+  document.getElementById("simTable").innerHTML=
+    '<div style="display:grid;grid-template-columns:1fr 52px 96px 46px 46px;gap:6px;font-size:10.5px;color:var(--dim);padding-bottom:5px;border-bottom:1px solid #1b2232">'+
+    '<div>节点</div><div>p50</div><div>p10–p90</div><div>解锁</div><div>时长</div></div>'+
+    rows.map(r=>'<div style="display:grid;grid-template-columns:1fr 52px 96px 46px 46px;gap:6px;padding:5px 0;border-bottom:1px solid #151b28;font-size:11px">'+
+      '<div style="color:var(--txt)">'+r.name+'</div>'+
+      '<div style="font-family:var(--mono);color:var(--cyan)">'+(r.p50?r.p50.toFixed(1):"—")+'</div>'+
+      '<div style="font-family:var(--mono);color:var(--mut)">'+(r.p10?r.p10.toFixed(1)+"–"+r.p90.toFixed(1):"—")+'</div>'+
+      '<div style="font-family:var(--mono);color:var(--mut)">'+(r.p*100).toFixed(0)+'%</div>'+
+      '<div style="font-family:var(--mono);color:var(--amber)">'+(r.dur?r.dur.toFixed(1)+"y":"—")+'</div></div>').join("");
+
+  const bars=rows.slice(0,6);
+  document.getElementById("simBars").innerHTML=bars.map(r=>
+    '<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:11px"><span>'+r.name+'</span><span style="font-family:var(--mono);color:var(--amber)">'+(r.crit*100).toFixed(0)+'%</span></div>'+
+    '<div class="bar" style="margin:4px 0 0"><i style="width:'+(r.crit*100).toFixed(0)+'%;background:var(--amber)"></i></div></div>').join("");
+}
+function edgePath(A,B){
+  if(Math.abs(A.y-B.y)<2){
+    const right=B.x>A.x;
+    const x1=right?A.x+A.w:A.x, y1=A.y+A.h/2;
+    const x2=right?B.x:B.x+B.w, y2=B.y+B.h/2;
+    const dx=Math.max(18,(x2-x1)*0.35)*(right?1:-1);
+    return 'M'+x1+','+y1+' C'+(x1+dx)+','+y1+' '+(x2-dx)+','+y2+' '+x2+','+y2;
+  }
+  const x1=A.x+A.w/2, y1=A.y+A.h, x2=B.x+B.w/2, y2=B.y;
+  const my=(y1+y2)/2;
+  return 'M'+x1+','+y1+' C'+x1+','+my+' '+x2+','+my+' '+x2+','+y2;
+}
+function renderTree(){
+  const svg=document.getElementById("skillTree");
+  const baseYr=yearOf(d(P().anchorDate));
+  const nowYr=(treeYear==null?baseYr:treeYear);
+  const ty=document.getElementById("treeYear");
+  if(ty) ty.value=nowYr;
+  const tv=document.getElementById("treeYearVal");
+  if(tv) tv.textContent=nowYr.toFixed(1);
+
+  const pos=layoutTree();
+  const states=computeStates(nowYr);
+  let out="";
+  out+='<defs>'+
+    '<marker id="arw" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#33405a"/></marker>'+
+    '<marker id="arwm" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#5a4a7a"/></marker>'+
+    '</defs>';
+
+  HARD.forEach(([a,b])=>{
+    const A=pos[a],B=pos[b]; if(!A||!B) return;
+    out+='<path d="'+edgePath(A,B)+'" fill="none" stroke="#33405a" stroke-width="1.6" marker-end="url(#arw)"/>';
+  });
+  MOD.forEach(([a,b])=>{
+    const A=pos[a],B=pos[b]; if(!A||!B) return;
+    out+='<path d="'+edgePath(A,B)+'" fill="none" stroke="#5a4a7a" stroke-width="1.2" stroke-dasharray="4,4" opacity="0.75" marker-end="url(#arwm)"/>';
+  });
+
+  NODES.forEach(n=>{
+    const p=pos[n.id], st=states[n.id], col=TRACK[n.track];
+    const isAlt=st==="alt";
+    const fill=st==="done"?"rgba(79,209,197,0.08)":st==="active"?"rgba(246,173,85,0.08)":"rgba(255,255,255,0.035)";
+    const stroke=st==="locked"?"#3f4b63":isAlt?"#4a5568":col;
+    const dash=(st==="locked"?'stroke-dasharray="4,4"':isAlt?'stroke-dasharray="2,4"':'');
+    out+='<g class="tnode" data-node="'+n.id+'" opacity="'+(isAlt?0.62:1)+'">';
+    out+='<rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="10" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.4" '+dash+'/>';
+    out+='<text x="'+(p.x+12)+'" y="'+(p.y+20)+'" fill="'+(st==="locked"?"#6b7488":isAlt?"#8b94a7":col)+'" font-size="11" font-family="ui-monospace,Menlo,monospace">'+n.yr+'</text>';
+    n.name.forEach((line,i)=>{
+      out+='<text x="'+(p.x+12)+'" y="'+(p.y+42+i*18)+'" fill="'+(st==="locked"?"#aab3c5":isAlt?"#8b94a7":"#d9dfea")+'" font-size="14.5" font-weight="600">'+line+'</text>';
+    });
+    if(showCrit && SIM.runs){
+      const cr=(SIM.crit[n.id]||0)/100;
+      out+='<text x="'+(p.x+p.w-10)+'" y="'+(p.y+p.h-9)+'" text-anchor="end" fill="#f6ad55" font-size="9" font-family="ui-monospace,Menlo,monospace">'+(cr*100).toFixed(0)+'%</text>';
+      if(cr>=0.5) out+='<rect x="'+(p.x-3)+'" y="'+(p.y-3)+'" width="'+(p.w+6)+'" height="'+(p.h+6)+'" rx="13" fill="none" stroke="#f6ad55" stroke-width="1.6" opacity="0.8"/>';
+    }
+    out+='</g>';
+  });
+  svg.innerHTML=out;
+  svg.onclick=(ev)=>{
+    const g=ev.target&&ev.target.closest?ev.target.closest(".tnode"):null;
+    if(g&&g.dataset.node) showNode(g.dataset.node);
+  };
+
+  const errs=validateTree();
+  const badge=document.getElementById("treeCheck");
+  if(badge){
+    badge.innerHTML = errs.length
+      ? '<span style="color:var(--red)">依赖校验未通过：</span>'+errs.join("；")
+      : '<span style="color:var(--green)">依赖校验通过</span>：'+NODES.length+' 个节点，'+HARD.length+' 条硬依赖，'+MOD.length+' 条形态影响，'+Object.keys(EXCL).length+' 组互斥分叉；无环，全部可从起点到达，非根节点均有硬前置。';
+  }
+  showNode(treeSel);
+  if(SIM.runs) renderSim();
+}
+function showNode(id){
+  const n=NODES.find(x=>x.id===id); if(!n) return;
+  treeSel=id;
+  const states=computeStates(treeYear==null?yearOf(d(P().anchorDate)):treeYear);
+  const st=states[id], label=STATE_LABEL[st], col=TRACK[n.track];
+  const nm=x=>{ const t=NODES.find(y=>y.id===x); return t?t.name.join(""):x; };
+  const ps=parentsOf(id), cs=childrenOf(id), ms=modChildrenOf(id);
+  document.getElementById("treeDetail").innerHTML=
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">'+
+    '<div><div style="font-family:var(--mono);font-size:11px;color:var(--dim)">'+n.id+' · '+n.yr+'</div>'+
+    '<div style="font-size:17px;font-weight:650;margin-top:2px">'+n.name.join(" ")+'</div></div>'+
+    '<span class="tag" style="color:'+col+';border-color:'+col+'55">'+label+'</span></div>'+
+    '<div class="grid g3" style="margin-top:14px">'+
+    '<div><div class="hint">前置条件</div><div style="font-size:13px">'+n.cond+'</div></div>'+
+    '<div><div class="hint">观测证据</div><div style="font-size:13px">'+n.ev+'</div></div>'+
+    '<div><div class="hint">去向</div><div style="font-size:13px">'+n.outcome+'</div></div></div>'+
+    '<div class="hint" style="margin-top:12px;display:flex;gap:18px;flex-wrap:wrap">'+
+    '<span>硬前置：<b style="color:var(--txt)">'+(ps.length?ps.map(nm).join("、"):"—")+'</b></span>'+
+    '<span>硬后继：<b style="color:var(--txt)">'+(cs.length?cs.map(nm).join("、"):"—")+'</b></span>'+
+    '<span>形态影响：<b style="color:var(--violet)">'+(ms.length?ms.map(nm).join("、"):"—")+'</b></span></div>'+
+    (n.note?'<div class="hint" style="margin-top:10px;padding:8px 10px;border-left:2px solid var(--amber);background:#14120c">'+n.note+'</div>':'');
+}
+
+/* ============================================================
+   10. 指标卡
+   ============================================================ */
+function metricCards(){
+  const now=d(P().anchorDate);
+  const d200=dateAtHours(200), d2k=dateAtHours(2000), d20k=dateAtHours(20000);
+  const rsi50=dateAtRsi(0.5), rsi90=dateAtRsi(0.9);
+  const ls28=laborShare(d("2028-12-31")), ls30=laborShare(d("2030-12-31"));
+  const gap28=entryGap(d("2028-12-31")), gap30=entryGap(d("2030-12-31"));
+  const ad50=(()=>{let lo=2026,hi=2045;for(let i=0;i<50;i++){const m=(lo+hi)/2;if(adoption(dateOfYear(m))>=50)hi=m;else lo=m;}return dateOfYear(hi);})();
+  const cx27=capex(d("2027-12-31"));
+  const eci=h=>173+5*Math.log2(h/P().anchorHours);
+  return [
+    {id:"A1",name:"任务时程 T50",now:fmtHours(T50(now)),stars:"★★★",fit:"倍增 "+P().doubleDays+" 天（CI "+P().doubleLow+"–"+P().doubleHigh+"）",cross:"200h → "+fmtDate(d200)+" ｜ 2000h → "+fmtDate(d2k)+" ｜ 20000h → "+fmtDate(d20k),fn:T50,color:"#4fd1c5",log:true},
+    {id:"A5",name:"Epoch 能力指数 ECI",now:"173（Fable 5.2）",stars:"★★★",fit:"≈15.5 分/年（2024 后）；5 分 ≈ 时程倍增",cross:"200h≈"+eci(200).toFixed(0)+" ｜ 2000h≈"+eci(2000).toFixed(0)+" ｜ 1Mh≈"+eci(1e6).toFixed(0),fn:null},
+    {id:"A2",name:"训练算力",now:"9.4×10²⁶ FLOP",stars:"★★★",fit:"4.2–5×/年（倍增 5.2 月）",cross:"10²⁸ → 2028",fn:null},
+    {id:"A3",name:"单位智能价格",now:"$0.40 / M tokens",stars:"★★",fit:"3 年 75×；固定能力约 50×/年",cross:"—",fn:null},
+    {id:"A4",name:"企业 AI 使用率",now:adoption(now).toFixed(1)+"%",stars:"★★★",fit:"logistic，上限 "+P().adoptionL+"%",cross:"50% → "+fmtDate(ad50),fn:adoption,color:"#63b3ed"},
+    {id:"C1",name:"劳动收入份额",now:laborShare(now).toFixed(1)+"%",stars:"★★★",fit:P().laborSlope+" pp/年",cross:"2028 → "+ls28.toFixed(1)+"% ｜ 2030 → "+ls30.toFixed(1)+"%",fn:laborShare,color:"#f56565"},
+    {id:"C2",name:"22–25 岁高暴露就业缺口",now:P().entryGap0.toFixed(0)+"%",stars:"★★★",fit:P().entrySlope+" pp/年扩大",cross:"2028 → "+gap28.toFixed(0)+"% ｜ 2030 → "+gap30.toFixed(0)+"%",fn:entryGap,color:"#f6ad55",zero:0},
+    {id:"E1",name:"RSI 无人工研究任务率",now:(rsiP(now)*100).toFixed(0)+"%",stars:"★",fit:"logit "+P().rsiSlope+"/月（优势比 ×8.9/年）",cross:"50% → "+fmtDate(rsi50)+" ｜ 90% → "+fmtDate(rsi90),fn:t=>rsiP(t)*100,color:"#b794f4"},
+    {id:"D1",name:"AI 资本开支",now:"$"+P().capex0+"B",stars:"★★",fit:P().capexGrowth+"×/年",cross:"2027 → $"+cx27.toFixed(0)+"B",fn:capex,color:"#4fd1c5",log:true},
+    {id:"F1x",name:"判断自动化度",now:judgmentAuto(now).toFixed(0)+"/100",stars:"★",fit:"人工设定 + 事件倍率",cross:"35 → 收敛 ｜ 65 → 闭合",fn:judgmentAuto,color:"#f6ad55"}
+  ];
+}
+function renderMetrics(){
+  const cards=metricCards();
+  document.getElementById("metricGrid").innerHTML=cards.map((c,i)=>
+    '<div class="card metric"><div class="stars">'+c.stars+'</div>'+
+    '<div class="id" style="font-family:var(--mono);font-size:11px;color:var(--dim)">'+c.id+'</div>'+
+    '<div class="name" style="font-weight:600">'+c.name+'</div>'+
+    '<div class="now" style="font-family:var(--mono);font-size:22px;margin:8px 0 2px;color:'+c.color+'">'+c.now+'</div>'+
+    '<canvas id="mc'+i+'" height="46"></canvas>'+
+    '<div class="meta" style="font-size:11.5px;color:var(--mut);margin-top:6px"><div>拟合：'+c.fit+'</div><div>穿越：'+c.cross+'</div></div></div>'
+  ).join("");
+  cards.forEach((c,i)=>{
+    const cv=document.getElementById("mc"+i);
+    if(c.fn) drawMini(cv,c.fn,{color:c.color,zero:c.zero,log:c.log});
+    else if(cv) cv.style.display="none";
+  });
+}
+
+/* ============================================================
+   11. 耦合建模视图
+   ============================================================ */
+const CVARS={
+  C:{x:360,y:250,label:"能力 C",col:"#4fd1c5"},
+  V:{x:190,y:110,label:"验证 V",col:"#b794f4"},
+  R:{x:540,y:110,label:"研究自动化 R",col:"#f6ad55"},
+  K:{x:170,y:380,label:"算力资本 K",col:"#63b3ed"},
+  L:{x:540,y:380,label:"劳动份额 L",col:"#f56565"},
+  E:{x:690,y:250,label:"初级岗位 E",col:"#f6ad55"},
+  P:{x:690,y:430,label:"政治压力 P",col:"#f56565"},
+  G:{x:540,y:500,label:"再分配 G",col:"#68d391"}
+};
+const CEDGES=[
+  ["C","R","+"],["R","C","+"],["V","R","+"],["C","V","+"],
+  ["C","L","−"],["L","P","+"],["P","G","+"],["G","L","+"],
+  ["C","E","−"],["E","P","+"],["C","K","+"],["K","C","+"]
+];
+function renderCausal(){
+  const svg=document.getElementById("causal");
+  let out='<defs><marker id="ca" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#3a4560"/></marker></defs>';
+  CEDGES.forEach(([a,b,sign])=>{
+    const A=CVARS[a],B=CVARS[b];
+    const dx=B.x-A.x, dy=B.y-A.y, len=Math.hypot(dx,dy);
+    const ux=dx/len, uy=dy/len;
+    const x1=A.x+ux*36, y1=A.y+uy*24, x2=B.x-ux*44, y2=B.y-uy*28;
+    const mx=(x1+x2)/2-uy*18, my=(y1+y2)/2+ux*18;
+    out+='<path d="M'+x1+','+y1+' Q'+mx+','+my+' '+x2+','+y2+'" fill="none" stroke="#33405a" stroke-width="1.4" marker-end="url(#ca)"/>';
+    out+='<text x="'+mx+'" y="'+my+'" fill="'+(sign==="+"?"#4fd1c5":"#f56565")+'" font-size="13" text-anchor="middle">'+sign+'</text>';
+  });
+  Object.values(CVARS).forEach(v=>{
+    out+='<circle cx="'+v.x+'" cy="'+v.y+'" r="30" fill="#121722" stroke="'+v.col+'" stroke-width="1.6"/>';
+    out+='<text x="'+v.x+'" y="'+(v.y+4)+'" fill="'+v.col+'" font-size="11" text-anchor="middle">'+v.label.split(" ")[0]+'</text>';
+    out+='<text x="'+v.x+'" y="'+(v.y+48)+'" fill="#8b94a7" font-size="10" text-anchor="middle">'+v.label.split(" ")[1]+'</text>';
+  });
+  svg.innerHTML=out;
+}
+const CCOEF=[
+  {k:"a",label:"R → C 加速",min:0,max:0.4,step:0.01},
+  {k:"b",label:"V → C 加速",min:0,max:0.3,step:0.01},
+  {k:"d",label:"V → R 闸门",min:0,max:0.06,step:0.001},
+  {k:"eta",label:"自动化 → L 冲击",min:0,max:2.5,step:0.05},
+  {k:"theta",label:"G → L 修复",min:0,max:0.4,step:0.01}
+];
+function renderCoupling(){
+  document.getElementById("couplingCtl").innerHTML=CCOEF.map(c=>{
+    const v=M.coupling[c.k];
+    return '<div class="card" style="padding:10px 12px"><div class="hint">'+c.label+'</div>'+
+      '<input type="range" data-ck="'+c.k+'" min="'+c.min+'" max="'+c.max+'" step="'+c.step+'" value="'+v+'" style="width:100%;margin-top:6px">'+
+      '<div style="font-family:var(--mono);font-size:11px;color:var(--cyan)" id="cv-'+c.k+'">'+v+'</div></div>';
+  }).join("");
+  document.querySelectorAll("[data-ck]").forEach(inp=>{
+    inp.oninput=()=>{
+      M.coupling[inp.dataset.ck]=parseFloat(inp.value);
+      document.getElementById("cv-"+inp.dataset.ck).textContent=inp.value;
+      save(); drawCoupling(); renderTornado();
+    };
+  });
+  drawCoupling();
+  renderTornado();
+}
+
+/* --- 敏感性分析（龙卷风图）---
+   把每个参数扫到区间两端、其余不动，测量目标读数的位移。
+   目标 A：单指标外推的 200h 穿越年（只受时程参数影响）；
+   目标 B：联合模型 2030 年劳动份额（受耦合系数影响）。
+   扫描过程会临时改 M 并随时 markDirty，结束后恢复原值。 */
+function renderTornado(){
+  const elA=document.getElementById("tornA"), elB=document.getElementById("tornB");
+  if(!elA||!elB) return;
+  const baseA=yearOf(dateAtHours(200));
+  const arr=jointSim();
+  const idxB=Math.min(arr.length-1,Math.round((2030+11.9/12-2024)*12));
+  const baseB=arr[idxB].L;
+  const defsA=[
+    {label:"倍增天数",get:()=>P().doubleDays,set:v=>P().doubleDays=v,lo:74,hi:150,fmt:v=>v.toFixed(0)+" 天"},
+    {label:"T50 锚点",get:()=>P().anchorHours,set:v=>P().anchorHours=v,lo:20,hi:40,fmt:v=>v.toFixed(0)+" h"}
+  ];
+  const defsB=[
+    {label:"R→C 加速 a",get:()=>M.coupling.a,set:v=>M.coupling.a=v,lo:0.04,hi:0.25,fmt:v=>v.toFixed(2)},
+    {label:"V→C 加速 b",get:()=>M.coupling.b,set:v=>M.coupling.b=v,lo:0.03,hi:0.18,fmt:v=>v.toFixed(2)},
+    {label:"V→R 闸门 d",get:()=>M.coupling.d,set:v=>M.coupling.d=v,lo:0.005,hi:0.03,fmt:v=>v.toFixed(3)},
+    {label:"L 冲击 η",get:()=>M.coupling.eta,set:v=>M.coupling.eta=v,lo:0.3,hi:2.0,fmt:v=>v.toFixed(1)},
+    {label:"G 修复 θ",get:()=>M.coupling.theta,set:v=>M.coupling.theta=v,lo:0.03,hi:0.30,fmt:v=>v.toFixed(2)},
+    {label:"T50 锚点",get:()=>P().anchorHours,set:v=>P().anchorHours=v,lo:20,hi:40,fmt:v=>v.toFixed(0)+" h"}
+  ];
+  function sweep(defs,target,base,fmtDelta){
+    const orig=defs.map(df=>df.get());
+    const rows=defs.map((df,i)=>{
+      df.set(df.lo); markDirty(); const vlo=target();
+      df.set(df.hi); markDirty(); const vhi=target();
+      return {...df,vlo,vhi,delta:Math.abs(vhi-vlo)};
+    });
+    defs.forEach((df,i)=>df.set(orig[i]));
+    markDirty();
+    rows.sort((x,y)=>y.delta-x.delta);
+    const maxAbs=Math.max(...rows.map(r=>Math.max(Math.abs(r.vlo-base),Math.abs(r.vhi-base))),1e-9);
+    return rows.map(r=>{
+      const dlo=r.vlo-base, dhi=r.vhi-base;
+      const lo=Math.min(dlo,dhi), hi=Math.max(dlo,dhi);
+      const left=50+(lo/maxAbs)*50, width=Math.max((hi-lo)/maxAbs*50,0.6);
+      return '<div class="trow"><span class="tl2">'+r.label+'</span>'+
+        '<div class="tbar"><i style="left:'+left.toFixed(1)+'%;width:'+width.toFixed(1)+'%;background:linear-gradient(90deg,#2a6d68,#4fd1c5)"></i><b></b></div>'+
+        '<span class="tv">'+fmtDelta(r)+'</span></div>';
+    }).join("");
+  }
+  elA.innerHTML=sweep(defsA,()=>yearOf(dateAtHours(200)),baseA,
+    r=>{ const m1=(r.vlo-baseA)*12, m2=(r.vhi-baseA)*12;
+      return (m1>=0?"+":"")+m1.toFixed(1)+" → "+(m2>=0?"+":"")+m2.toFixed(1)+" 月"; });
+  elB.innerHTML=sweep(defsB,()=>{ const a=jointSim(); return a[Math.min(a.length-1,idxB)].L; },baseB,
+    r=>r.vlo.toFixed(1)+" → "+r.vhi.toFixed(1)+"%");
+}
+function drawCoupling(){
+  const arr=jointSim();
+  const t50=arr.map(p=>[p.yr,Math.pow(10,p.C)]);
+  const uni=[]; for(let y=2024;y<=2050;y+=0.5) uni.push([y,T50(dateOfYear(y))]);
+  drawLines(document.getElementById("cChart1"),[
+    {pts:uni,color:"#79839a",dash:true},
+    {pts:t50,color:"#4fd1c5"}
+  ],{log:true,yminV:0.05,ymaxV:1e8,x0:2024,x1:2050,height:190,labels:[["单指标外推","#79839a"],["联合模型","#4fd1c5"]]});
+  drawLines(document.getElementById("cChart2"),[
+    {pts:arr.map(p=>[p.yr,p.R]),color:"#f6ad55"},
+    {pts:arr.map(p=>[p.yr,p.V]),color:"#b794f4"}
+  ],{x0:2024,x1:2050,height:190,labels:[["研究自动化 R","#f6ad55"],["验证 V","#b794f4"]]});
+  drawLines(document.getElementById("cChart3"),[
+    {pts:arr.map(p=>[p.yr,p.L]),color:"#f56565"},
+    {pts:arr.map(p=>[p.yr,p.E]),color:"#f6ad55"}
+  ],{x0:2024,x1:2050,height:190,labels:[["劳动份额 L","#f56565"],["初级岗位缺口 E","#f6ad55"]]});
+  drawLines(document.getElementById("cChart4"),[
+    {pts:arr.map(p=>[p.yr,p.P]),color:"#f56565"},
+    {pts:arr.map(p=>[p.yr,p.G]),color:"#68d391"}
+  ],{x0:2024,x1:2050,height:190,labels:[["政治压力 P","#f56565"],["再分配 G","#68d391"]]});
+}
+
+/* ============================================================
+   11.5 预测对照（AI Futures Project Q3.5）
+   ============================================================ */
+const FC_METHODS=[
+  {m:"过滤后 AI Futures Model", d:"2027-02", v:2027.08, note:"条件化模型的中位数", kind:"aifp"},
+  {m:"本页模型 · AI Researcher v1", d:"2027-03", v:2027.17, note:"前置里程碑，不是 SAR", kind:"ours"},
+  {m:"Monte Carlo 集成", d:"2027-07", v:2027.50, note:"中位数；65% 在 2027 年底前，84% 在 2028 年底前", kind:"aifp"},
+  {m:"软件 R&D uplift / ECI", d:"2027-07", v:2027.50, note:"单位 ECI 的研发提升外推", kind:"aifp"},
+  {m:"Davidson toy model", d:"2027 年内", v:2027.60, note:"纯软件奇点条件下约一年到超智能", kind:"aifp"},
+  {m:"Research taste 线性外推", d:"2027-11", v:2027.83, note:"按研究品味提升速度线性外推", kind:"aifp"},
+  {m:"Anthropic AL1–AL5 外推", d:"2027-11", v:2027.83, note:"自动化等级序列外推", kind:"aifp"},
+  {m:"Labor uplift 指数外推", d:"2028 年中", v:2028.50, note:"研发劳动产出加速外推", kind:"aifp"}
+];
+function renderForecast(){
+  document.getElementById("fcKpi").innerHTML=[
+    {l:"SAR 中位数",v:"2027-07",n:"七种方法的中位估计"},
+    {l:"P(SAR ≤ 2027 末)",v:"65%",n:"Monte Carlo 集成"},
+    {l:"P(SAR ≤ 2028 末)",v:"84%",n:"Monte Carlo 集成"},
+    {l:"P(TED-AI ≤ 2028)",v:"35–65%",n:"可自动化几乎所有白领工作"}
+  ].map(k=>'<div class="card kpi"><div class="lab">'+k.l+'</div><div class="val">'+k.v+'</div><div class="note">'+k.n+'</div></div>').join("");
+
+  const W=940,H=350,L=205,R=80,T=34,B=30;
+  const x0=2026,x1=2029, X=y=>L+(y-x0)/(x1-x0)*(W-L-R);
+  let s="";
+  s+='<rect x="'+X(2027.08)+'" y="'+T+'" width="'+(X(2028.5)-X(2027.08))+'" height="'+(H-T-B)+'" fill="rgba(79,209,197,0.06)"/>';
+  for(let y=2026;y<=2029;y+=0.25){
+    const big=Math.abs(y-Math.round(y))<1e-6;
+    s+='<line x1="'+X(y)+'" x2="'+X(y)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="'+(big?"#1b2232":"#141a26")+'"/>';
+    if(big) s+='<text x="'+X(y)+'" y="'+(H-B+16)+'" fill="#5c6579" font-size="10.5" text-anchor="middle">'+y+'</text>';
+  }
+  s+='<line x1="'+X(2027.5)+'" x2="'+X(2027.5)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="#4fd1c5" stroke-dasharray="4,4" opacity="0.8"/>';
+  s+='<text x="'+X(2027.5)+'" y="'+(T-10)+'" fill="#4fd1c5" font-size="10.5" text-anchor="middle">集成中位数 2027-07</text>';
+
+  FC_METHODS.forEach((m,i)=>{
+    const y=T+26+i*35;
+    const ours=m.kind==="ours";
+    s+='<text x="8" y="'+(y+4)+'" fill="'+(ours?"#4fd1c5":"#a7b0c2")+'" font-size="11.5">'+m.m+'</text>';
+    s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="#1b2232"/>';
+    s+='<circle cx="'+X(m.v)+'" cy="'+y+'" r="'+(ours?5:4)+'" fill="'+(ours?"#4fd1c5":"#b794f4")+'"/>';
+    s+='<text x="'+(X(m.v)+9)+'" y="'+(y+3.5)+'" fill="'+(ours?"#4fd1c5":"#b794f4")+'" font-size="10" font-family="ui-monospace,Menlo,monospace">'+m.d+'</text>';
+  });
+  document.getElementById("fcChart").innerHTML=s;
+
+  document.getElementById("fcTable").innerHTML=FC_METHODS.map(m=>
+    '<div style="display:grid;grid-template-columns:1fr 74px;gap:8px;padding:8px 0;border-bottom:1px solid #1b2232">'+
+    '<div><div style="font-size:12.5px;color:'+(m.kind==="ours"?"var(--cyan)":"var(--txt)")+'">'+m.m+'</div>'+
+    '<div class="hint">'+m.note+'</div></div>'+
+    '<div style="font-family:var(--mono);font-size:11.5px;text-align:right;color:'+(m.kind==="ours"?"var(--cyan)":"var(--amber)")+'">'+m.d+'</div></div>'
+  ).join("");
+
+  const a1=M.events.find(e=>e.id==="a1");
+  const ours=a1?effDate(a1):null;
+  const target=d("2027-07-01");
+  const delta=ours?Math.round((yearOf(target)-yearOf(ours))*12):0;
+  document.getElementById("fcAlign").innerHTML=
+    '<div class="hint">本页 R3（AI Researcher v1）：<b style="color:var(--cyan)">'+(ours?fmtDate(ours):"—")+'</b><br>'+
+    '外部 SAR 中位数：<b>2027-07</b><br>'+
+    '差值：<b>'+(delta>0?"+":"")+delta+' 个月</b></div>'+
+    '<div class="hint" style="margin-top:8px">R3 是 SAR 的前置条件（能闭环 ≠ 超人），所以本页 2027-03 早于 SAR 的 2027-07，时序是自洽的。</div>'+
+    '<div class="row" style="margin-top:12px">'+
+    '<button class="btn pri" id="alignBtn">把 R3 对齐到外部中位数</button>'+
+    '<button class="btn" id="alignReset">恢复基准</button></div>';
+
+  const ab=document.getElementById("alignBtn"), ar=document.getElementById("alignReset");
+  if(ab) ab.onclick=()=>{ P().researchShift=Math.round(P().researchShift+delta); save(); renderAll(); renderForecast(); };
+  if(ar) ar.onclick=()=>{ P().researchShift=0; save(); renderAll(); renderForecast(); };
+
+  document.getElementById("fcCounter").innerHTML=[
+    {t:"Peter Miller《Thoughts on AI 2027》", d:"2026-11-20", x:"批评性分析：认为 toy model 里「每 6 个月翻倍、再 3 个月」式的加速外推过于机械，逐条质疑 AI 2027 的模型假设。", u:"https://medium.com/@tgof137/thoughts-on-ai-2027-41b281938797"},
+    {t:"FRI《How Close Is Recursive Self-Improvement?》", d:"2026-11-24", x:"系统综述 RSI 的证据、机制与预测，整体比时间线外推更谨慎。", u:"https://forecastingresearch.org/research/recursive-self-improvement"},
+    {t:"AI Futures Project · Q3.5 Timelines Update", d:"2026-11-10", x:"本篇外部预测的来源：七种方法、SAR 定义、Monte Carlo 概率。", u:"https://blog.aifutures.org/p/q35-timelines-update-looks-like-the"}
+  ].map(c=>'<div class="loop"><div style="display:flex;justify-content:space-between;gap:10px"><b>'+c.t+'</b><span class="k">'+c.d+'</span></div>'+
+    '<div class="hint" style="margin-top:4px">'+c.x+'</div>'+
+    '<a class="lnk" href="'+c.u+'" target="_blank" rel="noopener">'+c.u+'</a></div>').join("");
+}
+
+/* ============================================================
+   11.6 预测生态
+   ============================================================ */
+const SPECTRUM=[
+  {n:"Kurzweil",x:4,c:"#f56565"},
+  {n:"AIFP",x:10,c:"#f56565"},
+  {n:"FutureSearch",x:15,c:"#f6ad55"},
+  {n:"xAI / Musk",x:21,c:"#f6ad55"},
+  {n:"Forethought",x:27,c:"#f6ad55"},
+  {n:"OpenAI 2028",x:33,c:"#f6ad55"},
+  {n:"Epoch AI",x:39,c:"#f6ad55"},
+  {n:"METR",x:45,c:"#63b3ed"},
+  {n:"FRI",x:49,c:"#63b3ed"},
+  {n:"P-Zero",x:53,c:"#63b3ed"},
+  {n:"Anthropic",x:57,c:"#63b3ed"},
+  {n:"DeepMind",x:61,c:"#63b3ed"},
+  {n:"GovAI",x:65,c:"#63b3ed"},
+  {n:"Elasticity",x:71,c:"#b794f4"},
+  {n:"AI Impacts",x:79,c:"#68d391"},
+  {n:"LeCun / Meta",x:87,c:"#68d391"},
+  {n:"Narayanan",x:93,c:"#68d391"}
+];
+const STANCE={"激进":"am","偏激进":"am","中性":"bl","中性偏谨慎":"bl","中性偏激进":"am","条件性":"vi","保守":"gr","怀疑":"rd","测量":"bl","数据中性":"bl","市场":"vi","实证":"bl"};
+const ECO_GROUPS=[
+  {t:"一、核心建模机构",items:[
+    {n:"AI Futures Project",p:"Kokotajlo · Lifland · Larsen · Dean · Halstead",w:"AI 2027 · AIFM · Q3.5 更新",m:"阶段分解 + 蒙特卡洛",s:"激进",note:"SAR 中位数 2027-07；35–65% TED-AI 在 2028 前"},
+    {n:"Forecasting Research Institute",p:"Kučinskas · Rosenberg · Merrill · Karger · Tetlock",w:"How Close Is RSI? · ForecastBench",m:"LLM ensemble + 超级预测者",s:"中性偏谨慎",note:"系统综述，不押单一年份"},
+    {n:"METR",p:"Barnes · Cotra · Cunningham · Whitfill",w:"time horizon · AI R&D 加速评估",m:"能力评测 + 实证",s:"实证",note:"测当前时程，不直接外推时间线"},
+    {n:"Epoch AI",p:"Sevilla · Villalobos · Besiroglu · Ho · Trammell",w:"ECI · GATE",m:"算力/算法趋势 + 能力指数",s:"数据中性",note:"几乎所有外推的底层数据"},
+    {n:"Forethought",p:"MacAskill · Davidson · Dalton",w:"Preparing for the Intelligence Explosion",m:"toy model / 算力中心模型",s:"激进",note:"纯软件奇点约一年到超智能"},
+    {n:"Elasticity Institute",p:"Cunningham · Halperin · Wu · Trammell",w:"The Economics of RSI",m:"弹性 + 反馈回路",s:"条件性",note:"问的是「能否自持加速」"},
+    {n:"GovAI",p:"Alan Chan 等",w:"What if automating AI R&D triggers an explosion?",m:"情景 + 治理",s:"中性",note:"把 RSI 与治理结合"},
+    {n:"AI Impacts",p:"Katja Grace 等",w:"AI researcher survey",m:"专家调查",s:"保守",note:"通常比 AIFP 保守很多"},
+    {n:"P-Zero Research",p:"Jaffe · Sherburn",w:"TasteVal",m:"研究品味 benchmark",s:"测量",note:"把 research taste 变成可测量"},
+    {n:"FutureSearch",p:"Lifland · Jurkovic",w:"superhuman coder 时间线",m:"专业预测",s:"激进",note:"常与 AIFP 合作"}
+  ]},
+  {t:"二、实验室内部",items:[
+    {n:"OpenAI",p:"Preparedness Framework",w:"automated AI researcher by 2028-03",m:"组织目标 + 内部报告",s:"激进",note:"是路线图承诺，不是概率"},
+    {n:"Anthropic",p:"Dario Amodei · Jack Clark",w:"RSP · Import AI · 内部 R&D 数据",m:"评测 + 公开评论",s:"中性",note:"公开谨慎，内部数据被 METR 评估"},
+    {n:"Google DeepMind",p:"Demis Hassabis · Shane Legg",w:"AGI 时间估计",m:"公开访谈",s:"中性偏激进",note:"常见区间 5–10 年"},
+    {n:"xAI",p:"Elon Musk",w:"公开预测",m:"个人判断",s:"激进",note:"常给出 2026 前后"},
+    {n:"SSI",p:"Ilya Sutskever",w:"公开表态",m:"个人判断",s:"中性",note:"少给具体日期"},
+    {n:"Meta",p:"Yann LeCun",w:"公开评论",m:"个人判断",s:"怀疑",note:"偏渐进，质疑 LLM 路线"}
+  ]},
+  {t:"三、预测平台与社区",items:[
+    {n:"Metaculus",p:"社区聚合",w:"AGI / RSI 问题",m:"预测市场（中位数）",s:"中性",note:"问题表述影响很大"},
+    {n:"Kalshi",p:"事件合约",w:"RSI 宣布 / AGI 时间",m:"受监管市场",s:"市场",note:"流动性有限"},
+    {n:"Polymarket",p:"事件合约",w:"RSI 宣布时间",m:"加密市场",s:"市场",note:"易受大额仓位影响"},
+    {n:"Manifold",p:"自由市场",w:"AGI 时间",m:"虚拟货币市场",s:"市场",note:"参与者偏圈内"},
+    {n:"LessWrong / AF",p:"讨论主战场",w:"AIFP、Thomas Kwa 等模型",m:"社区评议",s:"偏激进",note:"模型多、批评也多"},
+    {n:"EA Forum",p:"发布与讨论",w:"Forethought 等机构",m:"社区评议",s:"中性",note:"治理与伦理视角更多"}
+  ]},
+  {t:"四、关键个人（按角色）",items:[
+    {n:"建模 / 量化",p:"Kokotajlo · Lifland · Davidson · Cotra · Kwa · Trammell",w:"AIFP / Forethought / METR / Epoch",m:"外推 + 蒙特卡洛 + 弹性",s:"激进",note:"把「研究品味」拆成可计算变量"},
+    {n:"预测 / 超级预测",p:"Tetlock · Karger · Kučinskas · Rosenberg · Jurkovic",w:"FRI / FutureSearch",m:"概率聚合",s:"中性",note:"更关心校准，而不是叙事"},
+    {n:"评测 / 测量",p:"Barnes · Jaffe · Sherburn",w:"METR / P-Zero",m:"benchmark + 时程",s:"测量",note:"只回答「现在到哪」"},
+    {n:"实验室公开预测",p:"Amodei · Clark · Altman · Legg · Hassabis · Aschenbrenner",w:"访谈 / 路线图 / Situational Awareness",m:"公开表态",s:"激进",note:"有融资与招聘激励"},
+    {n:"怀疑 / 渐进",p:"Narayanan · Kapoor · LeCun",w:"AI Snake Oil 等",m:"批评与实证",s:"怀疑",note:"强调炒作与测量误差"},
+    {n:"追踪 / 评论",p:"Wildeford · Ju Chen · Vanja · Miller · Robinson · Dean Ball",w:"RSI dashboard / rsi.watch / Takeoff Tracker",m:"持续跟踪",s:"中性",note:"区分 weak / strong recursion 很有用"}
+  ]},
+  {t:"五、智库与学术",items:[
+    {n:"Stanford Digital Economy Lab",p:"Brynjolfsson 等",w:"AI 经济学",m:"劳动与生产率数据",s:"实证",note:"关注分配而非时间线"},
+    {n:"Oxford",p:"Ord · Bostrom · MacAskill",w:"存在风险 / 超级智能",m:"规范与情景",s:"条件性",note:"关心「如果发生会怎样」"},
+    {n:"CSET / RAND",p:"政策研究",w:"AI 趋势与政策",m:"政策分析",s:"中性",note:"常被引用，不直接预测"},
+    {n:"Elasticity 成员院校",p:"MIT · UVA · CMU · Columbia · Yale",w:"RSI 经济学",m:"学术论文",s:"条件性",note:"问机制，不给日期"}
+  ]}
+];
+function renderEco(){
+  const el=document.getElementById("spectrum");
+  const ticks=["更早 / 激进","偏激进","中性","偏保守","更晚 / 怀疑"];
+  let s='<div class="axis"></div>';
+  [0,25,50,75,100].forEach((x,i)=>{ s+='<div class="tick" style="left:'+x+'%">'+ticks[i]+'</div>'; });
+  SPECTRUM.forEach((it,i)=>{
+    const left=clamp(it.x,6,94), top=4+(i%3)*40;
+    s+='<div class="chip" style="left:'+left+'%;top:'+top+'px;border-color:'+it.c+'66;color:'+it.c+'">'+it.n+'</div>';
+  });
+  el.innerHTML=s;
+
+  document.getElementById("ecoGrid").innerHTML=ECO_GROUPS.map(g=>
+    '<div class="card"><div style="font-weight:620;margin-bottom:4px">'+g.t+'</div>'+
+    g.items.map(it=>
+      '<div class="ecoitem"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">'+
+      '<div class="en">'+it.n+'</div><span class="tag '+(STANCE[it.s]||"")+'">'+it.s+'</span></div>'+
+      '<div class="ep">'+it.p+'</div>'+
+      '<div class="em">'+it.w+' · '+it.m+'</div>'+
+      '<div class="hint">'+it.note+'</div></div>'
+    ).join("")+'</div>'
+  ).join("");
+
+  const methods=[
+    ["外推法","AIFP · Epoch · Forethought","最早","假设趋势延续，容易过冲"],
+    ["概率聚合","FRI · Metaculus · FutureSearch","中位","依赖问题表述与群体构成"],
+    ["专家调查","AI Impacts","偏保守","人类直觉习惯低估指数增长"],
+    ["经济模型","Elasticity Institute","条件性","回答「机制是否成立」，不回答日期"],
+    ["能力评测","METR · P-Zero","不直接给日期","只测当下能力，不预测拐点"],
+    ["组织目标","OpenAI 2028","激进","是承诺与招聘工具，不是概率"],
+    ["市场合约","Kalshi · Polymarket","中位","流动性低，易被大额仓位影响"]
+  ];
+  document.getElementById("methodTable").innerHTML=methods.map(m=>
+    '<div style="padding:9px 0;border-bottom:1px solid #1b2232">'+
+    '<div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline">'+
+    '<b style="font-size:12.5px">'+m[0]+'</b><span class="tag '+(m[2]==="最早"||m[2]==="激进"?"am":m[2]==="偏保守"?"gr":"bl")+'">'+m[2]+'</span></div>'+
+    '<div class="hint">代表：'+m[1]+' · 偏差：'+m[3]+'</div></div>'
+  ).join("");
+
+  document.getElementById("biasList").innerHTML=[
+    ["外推偏差","把最近 18 个月的斜率直接延长到十年。指数曲线在物理约束前一定会弯。"],
+    ["可见性偏差","公开发言的人更极端；沉默的多数研究员不会发推。"],
+    ["目标与预测混淆","实验室的「2028 自动研究员」是路线图，不是概率估计。"]
+  ].map(b=>'<div class="loop"><b>'+b[0]+'</b><div class="hint" style="margin-top:3px">'+b[1]+'</div></div>').join("");
+
+  document.getElementById("readGuide").innerHTML=
+    '<div class="hint">'+
+    '问「什么时候」→ 看外推与概率聚合（AIFP / FRI / FutureSearch）<br>'+
+    '问「可不可能」→ 看经济模型（Elasticity）<br>'+
+    '问「现在到哪」→ 看评测（METR / P-Zero）<br>'+
+    '问「社会影响」→ 看情景与治理（GovAI / Forethought）'+
+    '</div>'+
+    '<div class="hint" style="margin-top:10px;padding:10px;border-left:2px solid var(--cyan);background:#0e1b1a">'+
+    '把这张地图压成一句话：<b style="color:var(--txt)">激进端 2027，保守端 2030s，多数方法的重叠区在 2028–2030。</b>'+
+    '本页模型（AI Researcher v1 = 2027-03）落在中间偏激进，和 AIFP 的 SAR 中位数（2027-07）只差 4 个月。'+
+    '</div>';
+}
+
+/* ============================================================
+   11.7 资料库
+   ============================================================ */
+const LIB=[
+  {n:"AI Futures Project",t:"机构",p:"Kokotajlo · Lifland · Larsen · Dean · Halstead · Kastner",w:"AI 2027 · AIFM · Q3.5 更新",d:"最系统的阶段分解 + 蒙特卡洛时间线团队",l:"https://blog.aifutures.org"},
+  {n:"Forecasting Research Institute",t:"机构",p:"Kučinskas · Rosenberg · Merrill · Karger · Tetlock",w:"How Close Is RSI? · ForecastBench · AIRO",d:"LLM ensemble + 超级预测者",l:"https://forecastingresearch.org"},
+  {n:"METR",t:"机构",p:"Barnes · Cotra · Cunningham · Whitfill",w:"time horizon · AI R&D 加速评估",d:"能力评测与实证估计",l:"https://metr.org"},
+  {n:"Epoch AI",t:"机构",p:"Sevilla · Villalobos · Besiroglu · Ho · Trammell",w:"ECI · GATE · AI 趋势数据库",d:"能力指数与算力/算法趋势的基础数据",l:"https://epoch.ai"},
+  {n:"Forethought",t:"机构",p:"MacAskill · Davidson · Dalton · Sidhu-Brar",w:"Preparing for the Intelligence Explosion",d:"toy model / 算力中心模型",l:"https://forethought.org"},
+  {n:"Elasticity Institute",t:"机构",p:"Cunningham · Althoff · Halperin · Jabarian · Koh · Ramani · Trammell · Whitfill · Wu",w:"The Economics of RSI · How to Measure RSI",d:"用弹性与反馈回路判断能否自持加速"},
+  {n:"Centre for the Governance of AI",t:"机构",p:"Alan Chan 等",w:"What if automating AI R&D triggers an explosion?",d:"RSI 的治理与情景分析",l:"https://www.governance.ai"},
+  {n:"AI Impacts",t:"机构",p:"Katja Grace 等",w:"AI researcher survey",d:"专家调查，通常比 AIFP 保守",l:"https://aiimpacts.org"},
+  {n:"P-Zero Research",t:"机构",p:"Jaffe · Sherburn",w:"TasteVal",d:"把 research taste 做成可测 benchmark"},
+  {n:"FutureSearch",t:"机构",p:"Lifland · Jurkovic",w:"superhuman coder 时间线",d:"专业预测团队，常与 AIFP 合作",l:"https://futuresearch.ai"},
+
+  {n:"OpenAI",t:"实验室",p:"Preparedness Framework",w:"automated AI researcher by 2028-03 · research acceleration 报告",d:"路线图承诺，不是概率",l:"https://openai.com"},
+  {n:"Anthropic",t:"实验室",p:"Amodei · Clark",w:"RSP · Import AI · 内部 R&D 数据",d:"公开谨慎，内部数据被 METR 评估",l:"https://www.anthropic.com"},
+  {n:"Google DeepMind",t:"实验室",p:"Hassabis · Legg",w:"AGI 时间估计",d:"公开访谈常见 5–10 年",l:"https://deepmind.google"},
+  {n:"xAI",t:"实验室",p:"Elon Musk",w:"公开预测",d:"偏激进，常给出 2026 前后",l:"https://x.ai"},
+  {n:"SSI",t:"实验室",p:"Ilya Sutskever",w:"公开表态",d:"少给具体日期",l:"https://ssi.inc"},
+  {n:"Meta",t:"实验室",p:"Yann LeCun",w:"公开评论",d:"偏渐进，质疑 LLM 路线",l:"https://ai.meta.com"},
+
+  {n:"Metaculus",t:"平台",p:"社区聚合",w:"AGI / RSI 问题",d:"预测市场，问题表述影响很大",l:"https://www.metaculus.com"},
+  {n:"Kalshi",t:"平台",p:"事件合约",w:"RSI 宣布 / AGI 时间",d:"受监管市场，流动性有限",l:"https://kalshi.com"},
+  {n:"Polymarket",t:"平台",p:"事件合约",w:"RSI 宣布时间",d:"加密市场，易受大额仓位影响",l:"https://polymarket.com"},
+  {n:"Manifold Markets",t:"平台",p:"虚拟货币市场",w:"AGI 时间",d:"参与者偏圈内",l:"https://manifold.markets"},
+  {n:"LessWrong",t:"平台",p:"社区",w:"AIFP、Thomas Kwa 等时间线模型",d:"讨论主战场，模型多批评也多",l:"https://www.lesswrong.com"},
+  {n:"AI Alignment Forum",t:"平台",p:"社区",w:"对齐研究",d:"技术对齐讨论",l:"https://www.alignmentforum.org"},
+  {n:"EA Forum",t:"平台",p:"社区",w:"Forethought 等机构发布",d:"治理与伦理视角更多",l:"https://forum.effectivealtruism.org"},
+
+  {n:"Daniel Kokotajlo",t:"个人",p:"AI Futures Project",w:"AI 2027 · AIFM",d:"时间线建模核心"},
+  {n:"Eli Lifland",t:"个人",p:"AIFP · FutureSearch",w:"AIFM · superhuman coder 时间线",d:"建模与预测"},
+  {n:"Thomas Larsen",t:"个人",p:"AI Futures Project",w:"AI 2027",d:"情景与政策"},
+  {n:"Romeo Dean",t:"个人",p:"AI Futures Project",w:"AIFM",d:"蒙特卡洛建模"},
+  {n:"Brendan Halstead",t:"个人",p:"AI Futures Project",w:"Q3.5 Timelines Update",d:"概率与校准"},
+  {n:"Alex Kastner",t:"个人",p:"AI Futures Project",w:"AIFM",d:"模型工程"},
+  {n:"Scott Alexander",t:"个人",p:"Astral Codex Ten",w:"AIFP 相关讨论",d:"科普与评论"},
+  {n:"Tom Davidson",t:"个人",p:"Forethought",w:"toy model · 算力中心模型",d:"软件奇点路径"},
+  {n:"Ajeya Cotra",t:"个人",p:"METR",w:"Planned Obsolescence",d:"AI 研发自动化与生物锚点"},
+  {n:"Tom Cunningham",t:"个人",p:"Elasticity Institute",w:"The Economics of RSI",d:"弹性框架"},
+  {n:"Basil Halperin",t:"个人",p:"Elasticity Institute",w:"RSI 经济学",d:"增长与反馈"},
+  {n:"Cheryl Wu",t:"个人",p:"Elasticity Institute",w:"How to Measure RSI",d:"测量方法"},
+  {n:"Jaime Sevilla",t:"个人",p:"Epoch AI",w:"ECI",d:"能力指数"},
+  {n:"Pablo Villalobos",t:"个人",p:"Epoch AI",w:"AI 趋势",d:"算力与数据"},
+  {n:"Tamay Besiroglu",t:"个人",p:"Epoch AI",w:"GATE",d:"增长模型"},
+  {n:"Anson Ho",t:"个人",p:"Epoch AI",w:"算力趋势",d:"训练算力估计"},
+  {n:"Phil Trammell",t:"个人",p:"Stanford DEL · Epoch AI",w:"增长模型",d:"AI 经济学"},
+  {n:"Thomas Kwa",t:"个人",p:"独立",w:"简化时间线模型",d:"LessWrong 上的轻量模型"},
+  {n:"Philip Tetlock",t:"个人",p:"FRI",w:"超级预测者研究",d:"概率校准"},
+  {n:"Ezra Karger",t:"个人",p:"FRI",w:"ForecastBench",d:"预测基准"},
+  {n:"Simas Kučinskas",t:"个人",p:"FRI",w:"How Close Is RSI?",d:"RSI 概率预测"},
+  {n:"Josh Rosenberg",t:"个人",p:"FRI",w:"How Close Is RSI?",d:"RSI 概率预测"},
+  {n:"Nikola Jurkovic",t:"个人",p:"FutureSearch · METR",w:"时间线预测",d:"专业预测"},
+  {n:"Beth Barnes",t:"个人",p:"METR",w:"time horizon",d:"评测体系"},
+  {n:"Oliver Jaffe",t:"个人",p:"P-Zero",w:"TasteVal",d:"研究品味测量"},
+  {n:"Dane Sherburn",t:"个人",p:"P-Zero",w:"TasteVal",d:"研究品味测量"},
+  {n:"Dario Amodei",t:"个人",p:"Anthropic",w:"公开访谈",d:"实验室公开预测"},
+  {n:"Jack Clark",t:"个人",p:"Anthropic",w:"Import AI",d:"政策与评论"},
+  {n:"Sam Altman",t:"个人",p:"OpenAI",w:"公开预测",d:"实验室公开预测"},
+  {n:"Shane Legg",t:"个人",p:"DeepMind",w:"AGI 时间估计",d:"偏激进"},
+  {n:"Demis Hassabis",t:"个人",p:"DeepMind",w:"AGI 时间估计",d:"5–10 年区间"},
+  {n:"Leopold Aschenbrenner",t:"个人",p:"独立",w:"Situational Awareness",d:"激进派长文",l:"https://situational-awareness.ai"},
+  {n:"Ray Kurzweil",t:"个人",p:"Google",w:"奇点预测",d:"2029 年前后"},
+  {n:"Elon Musk",t:"个人",p:"xAI",w:"公开预测",d:"偏激进"},
+  {n:"Ilya Sutskever",t:"个人",p:"SSI",w:"公开表态",d:"少给日期"},
+  {n:"Arvind Narayanan",t:"个人",p:"Princeton",w:"AI Snake Oil",d:"怀疑派",l:"https://www.aisnakeoil.com"},
+  {n:"Sayash Kapoor",t:"个人",p:"Princeton",w:"AI Snake Oil",d:"怀疑派",l:"https://www.aisnakeoil.com"},
+  {n:"Yann LeCun",t:"个人",p:"Meta",w:"公开评论",d:"渐进派"},
+  {n:"Peter Wildeford",t:"个人",p:"RSI dashboard",w:"Takeoff Tracker",d:"持续追踪"},
+  {n:"Ju Chen",t:"个人",p:"rsi.watch",w:"RSI 追踪",d:"数据看板"},
+  {n:"Vanja",t:"个人",p:"AGI timeline tracker",w:"时间线追踪",d:"社区维护"},
+  {n:"Peter Miller",t:"个人",p:"Medium",w:"Thoughts on AI 2027",d:"批评性分析",l:"https://medium.com/@tgof137/thoughts-on-ai-2027-41b281938797"},
+  {n:"Dan Robinson",t:"个人",p:"Paradigm",w:"RSI 预测线程",d:"公开推演"},
+  {n:"Dean Ball",t:"个人",p:"独立",w:"weak vs strong recursion",d:"区分执行递归与判断递归"},
+
+  {n:"Stanford Digital Economy Lab",t:"智库",p:"Brynjolfsson 等",w:"AI 经济学",d:"劳动与生产率数据",l:"https://digitaleconomy.stanford.edu"},
+  {n:"Oxford",t:"智库",p:"Ord · Bostrom · MacAskill",w:"存在风险 · 超级智能",d:"规范与情景"},
+  {n:"CSET",t:"智库",p:"Georgetown",w:"AI 趋势与政策",d:"政策分析",l:"https://cset.georgetown.edu"},
+  {n:"RAND",t:"智库",p:"政策研究",w:"AI 趋势与政策",d:"常被引用，不直接预测",l:"https://www.rand.org"},
+  {n:"Elasticity 成员院校",t:"智库",p:"MIT · UVA · CMU · Columbia · Yale",w:"RSI 经济学",d:"学术论文，问机制不问日期"}
+];
+const GLOSSARY=[
+  {t:"RSI",d:"递归自我改进：AI 参与改进下一代 AI，形成反馈回路。"},
+  {t:"SAR",d:"Superhuman AI Researcher：公司宁愿解雇所有人类研究员、完全靠 AI 做研究的点。"},
+  {t:"TED-AI",d:"可自动化几乎所有白领工作的 AI。"},
+  {t:"AIFM",d:"AI Futures Model：AIFP 的蒙特卡洛时间线模型。"},
+  {t:"ECI",d:"Epoch Capabilities Index：跨模型的能力指数。"},
+  {t:"Time horizon",d:"AI 能以 50% 成功率完成的任务，折合人类工时。"},
+  {t:"Research taste",d:"选题与判断哪条路值得走的能力，比执行更难自动化。"},
+  {t:"Weak recursion",d:"AI 加速研发的执行（写代码、跑实验）。"},
+  {t:"Strong recursion",d:"AI 加速研发的方向判断（选题、品味、验证）。"},
+  {t:"Takeoff",d:"能力从人类水平到远超人类的过渡速度。"},
+  {t:"Intelligence explosion",d:"能力提升 → 改进能力 → 更快的正反馈。"},
+  {t:"Soft / hard takeoff",d:"以年计 vs 以天计的起飞速度。"},
+  {t:"Compute governance",d:"用算力、芯片、电力作为治理杠杆。"},
+  {t:"Labor share",d:"劳动收入占国民收入的比例。"},
+  {t:"Eval gap",d:"评测能测到的能力与真实部署能力之间的差距。"}
+];
+const BIBLIO=[
+  {y:"2025",a:"Kokotajlo et al.",t:"AI 2027",l:"https://ai-2027.com"},
+  {y:"2026",a:"AIFP",t:"Q3.5 Timelines Update",l:"https://blog.aifutures.org/p/q35-timelines-update-looks-like-the"},
+  {y:"2026",a:"AIFP",t:"AI Futures Model",l:"https://aifuturesmodel.com"},
+  {y:"2026",a:"FRI",t:"How Close Is Recursive Self-Improvement?",l:"https://forecastingresearch.org/research/recursive-self-improvement"},
+  {y:"2026",a:"FRI",t:"ForecastBench",l:"https://forecastingresearch.org"},
+  {y:"2025",a:"METR",t:"Measuring AI Ability to Complete Long Software Tasks",l:"https://metr.org"},
+  {y:"2026",a:"METR",t:"Q4 2026 Capability Update",l:"https://metr.org/blog/2026-11-20-q4-2026-capability-update/"},
+  {y:"2025",a:"Epoch AI",t:"GATE: An Integrated Assessment Model for AI Automation",l:"https://arxiv.org/abs/2503.04941"},
+  {y:"2026",a:"Epoch AI",t:"ECI · GATE · Trends",l:"https://epoch.ai"},
+  {y:"2026",a:"Forethought",t:"Preparing for the Intelligence Explosion",l:"https://forethought.org"},
+  {y:"2025",a:"Davidson",t:"Will AI R&D Automation Cause a Software Intelligence Explosion?"},
+  {y:"2025",a:"Davidson",t:"Three Types of Intelligence Explosion"},
+  {y:"2026",a:"Elasticity Institute",t:"The Economics of Recursive Self-Improvement"},
+  {y:"2026",a:"Elasticity Institute",t:"How to Measure RSI"},
+  {y:"2026",a:"GovAI",t:"What if automating AI R&D triggers an intelligence explosion?"},
+  {y:"2026",a:"AI Impacts",t:"AI Researcher Survey",l:"https://aiimpacts.org"},
+  {y:"2026",a:"P-Zero",t:"TasteVal"},
+  {y:"2025",a:"Cotra",t:"Planned Obsolescence",l:"https://www.planned-obsolescence.org"},
+  {y:"2024",a:"Aschenbrenner",t:"Situational Awareness",l:"https://situational-awareness.ai"},
+  {y:"2026",a:"Miller",t:"Thoughts on AI 2027",l:"https://medium.com/@tgof137/thoughts-on-ai-2027-41b281938797"},
+  {y:"2024",a:"Narayanan & Kapoor",t:"AI Snake Oil",l:"https://www.aisnakeoil.com"},
+  {y:"2026",a:"Clark",t:"Import AI",l:"https://importai.substack.com"}
+];
+let libFilter="全部";
+function renderLibrary(){
+  document.getElementById("libFilters").innerHTML=["全部","机构","实验室","平台","个人","智库"].map(f=>
+    '<button class="fbtn '+(f===libFilter?"on":"")+'" data-lf="'+f+'">'+f+'</button>'
+  ).join("");
+  document.querySelectorAll("[data-lf]").forEach(b=>{
+    b.onclick=()=>{ libFilter=b.dataset.lf; renderLibrary(); };
+  });
+  const s=document.getElementById("libSearch");
+  s.oninput=renderLibList;
+  renderLibList();
+  document.getElementById("glossary").innerHTML=GLOSSARY.map(g=>
+    '<div class="card" style="padding:12px 14px"><div style="font-family:var(--mono);font-size:11px;color:var(--cyan)">'+g.t+'</div>'+
+    '<div class="hint" style="margin-top:4px">'+g.d+'</div></div>').join("");
+  document.getElementById("biblio").innerHTML=BIBLIO.map(b=>
+    '<div style="display:grid;grid-template-columns:52px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid #1b2232">'+
+    '<div style="font-family:var(--mono);font-size:11px;color:var(--amber)">'+b.y+'</div>'+
+    '<div><div style="font-size:12.5px">'+b.t+'</div>'+
+    '<div class="hint">'+b.a+(b.l?' · <a class="lnk" style="margin:0" href="'+b.l+'" target="_blank" rel="noopener">'+b.l.replace(/^https?:\/\//,"")+'</a>':'')+'</div></div></div>'
+  ).join("");
+}
+function renderLibList(){
+  const q=(document.getElementById("libSearch").value||"").trim().toLowerCase();
+  const rows=LIB.filter(x=>
+    (libFilter==="全部"||x.t===libFilter) &&
+    (!q || (x.n+" "+(x.p||"")+" "+(x.w||"")+" "+(x.d||"")).toLowerCase().includes(q))
+  );
+  document.getElementById("libCount").textContent=rows.length+" / "+LIB.length+" 条";
+  document.getElementById("libList").innerHTML=rows.length?rows.map(x=>
+    '<div class="librow"><div><div class="ln">'+x.n+'</div><div class="lt">'+x.t+'</div></div>'+
+    '<div><div class="lw">'+(x.p?x.p+' · ':'')+x.w+'</div>'+
+    '<div class="ld">'+x.d+'</div>'+
+    (x.l?'<a class="lnk" href="'+x.l+'" target="_blank" rel="noopener">'+x.l.replace(/^https?:\/\//,"")+'</a>':'')+
+    '</div></div>'
+  ).join(""):'<div class="hint">没有匹配结果。</div>';
+}
+
+/* ============================================================
+   11.8 社会反弹（卢德变量）
+   ============================================================ */
+const BL={visibility:55, org:30, channel:45};
+function blSeverity(t){ return clamp(Math.abs(entryGap(t))/60*100,0,100); }
+function blUnfair(t){
+  const sev=blSeverity(t);
+  const ls=clamp((52-laborShare(t))/14*100,0,100);
+  return 0.5*sev+0.5*ls;
+}
+function blRisk(t){
+  return clamp(0.36*blSeverity(t)+0.26*blUnfair(t)+0.22*BL.visibility+0.20*BL.org-0.30*BL.channel,0,100);
+}
+function blZone(r){
+  if(r<30) return ["低","var(--green)"];
+  if(r<50) return ["中","var(--amber)"];
+  if(r<70) return ["高","#f56565"];
+  return ["临界","#ff3b3b"];
+}
+function blThresholdsHTML(){
+  const now=d(P().anchorDate);
+  const gap=entryGap(now), ls=laborShare(now);
+  const rows=[
+    {n:"22–25 岁高暴露缺口",v:gap.toFixed(0)+"%",th:"−25%",state:gap<=-25?"已越过":gap<=-22?"接近":"未到"},
+    {n:"劳动收入份额",v:ls.toFixed(1)+"%",th:"45%",state:ls<=45?"已越过":ls<=47?"接近":"未到"},
+    {n:"青年失业率",v:"—",th:"15%",state:"待观测"},
+    {n:"单次 AI 相关裁员",v:"—",th:"10 万人",state:"待观测"},
+    {n:"AI 归因重大事故",v:"—",th:"1 起",state:"待观测"},
+    {n:"「AI 税」立法提案",v:"0 国",th:"≥3 国",state:"未到"}
+  ];
+  const cls=s=>s==="已越过"?"rd":s==="接近"?"am":s==="未到"?"gr":"";
+  return '<div style="display:grid;grid-template-columns:1fr 70px 70px 64px;gap:6px 8px;font-size:11.5px">'+
+    '<div class="hint">指标</div><div class="hint">当前</div><div class="hint">阈值</div><div class="hint">状态</div>'+
+    rows.map(r=>'<div style="color:var(--txt)">'+r.n+'</div>'+
+      '<div style="font-family:var(--mono);color:var(--mut)">'+r.v+'</div>'+
+      '<div style="font-family:var(--mono);color:var(--mut)">'+r.th+'</div>'+
+      '<div><span class="tag '+cls(r.state)+'">'+r.state+'</span></div>').join("")+'</div>';
+}
+function renderBlSliders(){
+  const defs=[
+    {k:"visibility",t:"可见性（媒体显著度）"},
+    {k:"org",t:"组织能力（工会 / 线上协同）"},
+    {k:"channel",t:"制度渠道（谈判 / 诉讼 / 选票）"}
+  ];
+  document.getElementById("blSliders").innerHTML=defs.map(d=>
+    '<div><div class="hint">'+d.t+'</div>'+
+    '<input type="range" data-bl="'+d.k+'" min="0" max="100" step="1" value="'+BL[d.k]+'" style="width:100%;margin-top:6px">'+
+    '<div style="font-family:var(--mono);font-size:11px;color:var(--cyan)" id="blv-'+d.k+'">'+BL[d.k]+'</div></div>'
+  ).join("");
+  document.querySelectorAll("[data-bl]").forEach(inp=>{
+    inp.oninput=()=>{
+      BL[inp.dataset.bl]=parseFloat(inp.value);
+      document.getElementById("blv-"+inp.dataset.bl).textContent=inp.value;
+      updateBl();
+    };
+  });
+}
+function updateBl(){
+  const now=d(P().anchorDate), r=blRisk(now), z=blZone(r);
+  document.getElementById("blScore").textContent=r.toFixed(0)+" / 100";
+  document.getElementById("blScore").style.color=z[1];
+  document.getElementById("blMark").style.left=clamp(r,1,99)+"%";
+  document.getElementById("blThresholds").innerHTML=blThresholdsHTML();
+
+  const pts=[];
+  for(let y=2026;y<=2050;y+=0.25) pts.push([y,blRisk(dateOfYear(y))]);
+  drawLines(document.getElementById("blChart"),[{pts,color:"#f56565"}],{
+    x0:2026,x1:2050,height:200,yminV:0,ymaxV:100,
+    hline:{v:60,label:"临界 60"},labels:[["反弹风险 "+r.toFixed(0)+"（"+z[0]+"）","#f56565"]]
+  });
+}
+function renderBacklash(){
+  const cmp=[
+    ["主体","熟练织工、剪绒工","初级白领、创作者、译者、客服、部分程序员"],
+    ["失去的","议价权与学徒制","职业阶梯的入口"],
+    ["直接诱因","宽织机让非熟练工替代熟练工","生成式 AI 让「够用」的产出不再需要人"],
+    ["诉求","禁止特定机器、恢复最低工资","数据同意、AI 税、岗位保留、再培训"],
+    ["战术","砸机、纵火、威胁、请愿","破坏数据中心/机器人、数据投毒、罢工、诉讼、监管游说"],
+    ["国家反应","1812 年《破坏机器法》，17 人死刑","待定：镇压 / 管制 / 再分配"],
+    ["结果","军事失败，但加速工会与改革","四种可能，取决于制度"]
+  ];
+  document.getElementById("blCompare").innerHTML=
+    '<div style="display:grid;grid-template-columns:78px 1fr 1fr;gap:6px 10px;font-size:11.5px">'+
+    '<div class="hint"></div><div class="hint">1811</div><div class="hint">AI 时代</div>'+
+    cmp.map(r=>'<div style="color:var(--dim)">'+r[0]+'</div><div style="color:var(--mut)">'+r[1]+'</div><div style="color:var(--txt)">'+r[2]+'</div>').join("")+
+    '</div>';
+
+  document.getElementById("blActors").innerHTML=
+    '<div class="loop"><b>参与者</b><div class="hint" style="margin-top:3px">被替代的初级白领 · 创作者/演员/配音/插画师 · 平台零工 · 学生与应届生 · 部分传统工会 · 环保团体（数据中心耗水耗电）</div></div>'+
+    '<div class="loop"><b>目标</b><div class="hint" style="margin-top:3px">数据中心与变电站 · 机器人安装现场 · AI 公司办公室与招聘会 · 算法管理系统（排班、监控）· 高管住宅（极端情况）</div></div>'+
+    '<div class="loop"><b>战术谱系（从合法到非法）</b><div class="hint" style="margin-top:3px">诉讼 / 集体授权 → 罢工 / 抵制 → 数据投毒 → 破坏冷却与供电 → 纵火 / 骚扰</div></div>';
+
+  renderBlSliders();
+
+  const outcomes=[
+    {t:"镇压 + 加速（1811 剧本）",d:"国家保护资本，运动失败，但留下长期政治创伤。AI 部署更快，合法性更低。",c:"#f56565"},
+    {t:"管制 + 减速",d:"许可证、责任、算力税。增长放慢，但事故与反弹下降。",c:"#f6ad55"},
+    {t:"再分配",d:"分红 / UBI 把愤怒吸收进消费，运动失去动员基础。",c:"#4fd1c5"},
+    {t:"共同决定",d:"工会进入 AI 部署决策，形成「技术协议」。最少见，但最稳定。",c:"#68d391"}
+  ];
+  document.getElementById("blOutcomes").innerHTML=outcomes.map(o=>
+    '<div class="card" style="border-color:'+o.c+'44"><div style="font-weight:620;color:'+o.c+'">'+o.t+'</div>'+
+    '<div class="hint" style="margin-top:4px">'+o.d+'</div></div>').join("");
+
+  document.getElementById("blScenarios").innerHTML=[
+    ["租金社会","最可能触发，且最可能镇压。反弹被压下去，但合法性持续流失。"],
+    ["公民分红社会","把反弹转化为制度：分红是对卢德变量的直接对冲。"],
+    ["效率威权","以安全名义先发制人：监控既能压制破坏，也能压制组织。"],
+    ["分散开源","难集中镇压，也难集中谈判，结果是长期低烈度破坏。"]
+  ].map(r=>'<div class="loop"><b>'+r[0]+'</b><div class="hint" style="margin-top:3px">'+r[1]+'</div></div>').join("");
+
+  updateBl();
+}
+
+/* ============================================================
+   11.85 Epoch AI 框架（ECI · 有效计算分解 · GATE）
+   ============================================================ */
+const KAPPA=2.21;   // 校准：g=4.17×/年 → 隐含 116 天 ≈ METR 实测 110 天
+function epochDecomp(){
+  const E=M.epoch;
+  const raw=E.spend/(1-E.hw);
+  const g=raw*Math.pow(2,12/E.algo);
+  const monthsDoubling=12/Math.log(g);
+  const implied=monthsDoubling/KAPPA*30.44;
+  return {raw,g,monthsDoubling,implied};
+}
+function gateCrossings(){
+  const G=M.gate, d=epochDecomp();
+  const logG=Math.log10(d.g), C0=Math.log10(9.4e26), lo=G.Texp-G.dflop;
+  const date=v=>{ if(!isFinite(v)) return "—"; if(v<0) return "锚点前已越过"; return fmtDate(new Date(Date.UTC(2026,8,1)+Math.round(v*365.25*86400000))); };
+  return [20,50,80,100].map(f=>{
+    const frac=(f-G.finit)/(100-G.finit);
+    if(frac<0) return {f,date:"起点即已超过"};
+    if(logG<=0.02) return {f,date:"—（无增长假设）"};
+    return {f,date:date((lo+frac*(G.Texp-lo)-C0)/logG)};
+  });
+}
+function gateCurve(){
+  const G=M.gate, d=epochDecomp();
+  const logG=Math.log10(d.g), C0=Math.log10(9.4e26), lo=G.Texp-G.dflop;
+  const pts=[];
+  for(let y=2024;y<=2050;y+=0.25){
+    const logC=C0+logG*(y-(2026+8/12));
+    let f;
+    if(logG<=0.02) f=G.finit;
+    else if(logC<=lo) f=G.finit;
+    else if(logC>=G.Texp) f=100;
+    else f=G.finit+(100-G.finit)*(logC-lo)/(G.Texp-lo);
+    pts.push([y,clamp(f,0,100)]);
+  }
+  return pts;
+}
+function renderEpoch(){
+  const E=M.epoch, G=M.gate;
+  const edefs=[
+    {k:"spend",t:"训练投资增速",min:1.05,max:2,step:0.05,unit:"×/年"},
+    {k:"hw",t:"硬件降价率",min:0.15,max:0.5,step:0.01,unit:"/年"},
+    {k:"algo",t:"算法效率倍增",min:5,max:18,step:0.5,unit:"月"}
+  ];
+  document.getElementById("epCtl").innerHTML=edefs.map(d=>
+    '<label>'+d.t+'</label>'+
+    '<input type="range" data-ep="'+d.k+'" min="'+d.min+'" max="'+d.max+'" step="'+d.step+'" value="'+E[d.k]+'">'+
+    '<span class="unit" id="epv-'+d.k+'">'+E[d.k]+' '+d.unit+'</span>'
+  ).join("");
+  document.querySelectorAll("[data-ep]").forEach(inp=>{
+    inp.oninput=()=>{ M.epoch[inp.dataset.ep]=parseFloat(inp.value); save(); updateEpoch(); };
+  });
+  const gdefs=[
+    {k:"finit",t:"f_init 当前自动化份额",min:0,max:20,step:1,unit:"%"},
+    {k:"dflop",t:"FLOP gap Δ",min:4,max:14,step:1,unit:"个数量级"},
+    {k:"Texp",t:"完全自动化所需计算 T",min:28,max:34,step:1,unit:"1e^x FLOP"}
+  ];
+  document.getElementById("gateCtl").innerHTML=gdefs.map(d=>
+    '<label>'+d.t+'</label>'+
+    '<input type="range" data-gt="'+d.k+'" min="'+d.min+'" max="'+d.max+'" step="'+d.step+'" value="'+G[d.k]+'">'+
+    '<span class="unit" id="gv-'+d.k+'">'+G[d.k]+' '+d.unit+'</span>'
+  ).join("");
+  document.querySelectorAll("[data-gt]").forEach(inp=>{
+    inp.oninput=()=>{ M.gate[inp.dataset.gt]=parseFloat(inp.value); save(); updateEpoch(); };
+  });
+  const ap=document.getElementById("epApply");
+  if(ap) ap.onclick=()=>{ P().doubleDays=Math.round(epochDecomp().implied); save(); renderAll(); updateEpoch(); };
+  updateEpoch();
+}
+function updateEpoch(){
+  const E=M.epoch, G=M.gate;
+  [["ep","spend",E.spend],["ep","hw",E.hw],["ep","algo",E.algo],["gt","finit",G.finit],["gt","dflop",G.dflop],["gt","Texp",G.Texp]].forEach(([ns,k,v])=>{
+    const n=document.getElementById((ns==="ep"?"epv-":"gv-")+k);
+    if(n) n.textContent=v+(ns==="ep"?(k==="algo"?" 月":k==="spend"?" ×/年":" /年"):(k==="finit"?" %":k==="dflop"?" 个数量级":" 1e^x FLOP"));
+  });
+  const d=epochDecomp(), obs=P().doubleDays, ratio=d.implied/obs;
+  document.getElementById("epOut").innerHTML=
+    '<div class="hint">有效计算增速：<b style="color:var(--txt)">'+d.g.toFixed(2)+'×</b>/年（训练投资 '+E.spend.toFixed(2)+'× ÷ 硬件降价（1−'+(E.hw*100).toFixed(0)+'%）= raw '+d.raw.toFixed(2)+'×，再乘算法 '+Math.pow(2,12/E.algo).toFixed(2)+'×）</div>'+
+    '<div class="hint" style="margin-top:4px">隐含 T50 倍增：<b style="color:var(--cyan)">'+d.implied.toFixed(0)+' 天</b> ｜ METR 实测 <b style="color:var(--txt)">'+obs+' 天</b> ｜ 比值 '+ratio.toFixed(2)+'×</div>'+
+    '<div class="hint" style="margin-top:6px;padding:8px 10px;border-left:2px solid '+(Math.abs(ratio-1)<0.15?"var(--green)":"var(--amber)")+';background:#0f141d">'+
+      (Math.abs(ratio-1)<0.15
+        ?'两条独立来源一致：分解隐含与实测在同一位数。说明 110 天不是拍出来的，而是「硬件×算法×投资」三者的乘积。'
+        :ratio<1?'分解隐含比实测更快——实测可能偏保守，或硬件/算法红利尚未完全转化为任务时程。'
+        :'分解隐含比实测更慢——部分增速还没转化为任务时程，瓶颈在验证或部署，不在算力。')+'</div>';
+
+  const pts=gateCurve(), cs=gateCrossings();
+  drawLines(document.getElementById("gateChart"),[{pts,color:"#f6ad55"}],{
+    x0:2024,x1:2050,height:180,yminV:0,ymaxV:100,
+    labels:[["可自动化任务份额 f(t)","#f6ad55"]]
+  });
+  document.getElementById("gateOut").innerHTML=
+    '<div class="hint">锚点：2026-09 最大训练算力 9.4×10²⁶ FLOP ｜ 完全自动化阈值 T=1e'+G.Texp+' ｜ C* = T/10^'+G.dflop+' = 1e'+(G.Texp-G.dflop)+'</div>'+
+    '<div style="display:grid;grid-template-columns:60px 130px;gap:4px 10px;font-size:11.5px;margin-top:6px">'+
+    cs.map(c=>'<div style="color:var(--mut)">f = '+c.f+'%</div><div style="font-family:var(--mono);color:'+(String(c.date).startsWith("锚点")?"var(--amber)":"var(--cyan)")+'">'+c.date+'</div>').join("")+
+    '</div>';
+}
+
+/* ============================================================
+   11.9 体系总览
+   ============================================================ */
+const PIPE=[
+  {n:"01",t:"观测",d:"METR · Epoch · BLS · BTOS · 厂商披露",tab:"events"},
+  {n:"02",t:"指标",d:"9 个可测量：时程、算力、价格、采纳、劳动…",tab:"metrics"},
+  {n:"03",t:"单指标拟合",d:"指数 / logistic / 线性，各自外推",tab:"metrics"},
+  {n:"04",t:"耦合求解",d:"RK4 求解 7 个状态变量",tab:"coupling"},
+  {n:"05",t:"分叉判读",d:"F1 验证 · F2 责任 · F3 算力 · F4 再分配",tab:"tree"},
+  {n:"06",t:"情景",d:"四种终局 + 卢德冲击",tab:"scenarios"},
+  {n:"07",t:"校准",d:"事件、外部预测、资料库回写",tab:"library"}
+];
+const MODULES=[
+  {t:"总览",d:"曲线、KPI、判读",tab:"overview"},
+  {t:"事件推演",d:"具体事件与研究阶梯",tab:"events"},
+  {t:"技能树",d:"16 节点与依赖",tab:"tree"},
+  {t:"技术指标",d:"9 个指标的拟合",tab:"metrics"},
+  {t:"耦合建模",d:"因果回路与 RK4",tab:"coupling"},
+  {t:"预测对照",d:"AIFP 七种方法",tab:"forecast"},
+  {t:"预测生态",d:"谁在预测、怎么预测",tab:"eco"},
+  {t:"社会反弹",d:"卢德变量与风险仪表",tab:"backlash"},
+  {t:"终局情景",d:"四种终局画像",tab:"scenarios"},
+  {t:"资料库",d:"72 条目录与文献",tab:"library"},
+  {t:"参数",d:"改参数、加事件",tab:"settings"}
+];
+function renderSystem(){
+  document.getElementById("pipe").innerHTML=PIPE.map((p,i)=>
+    '<div class="pstep" data-goto="'+p.tab+'"><div class="n">'+p.n+'</div>'+
+    '<div class="t">'+p.t+'</div><div class="d">'+p.d+'</div></div>'+
+    (i<PIPE.length-1?'<span class="parrow">→</span>':'')
+  ).join("");
+
+  const now=d(P().anchorDate);
+  const a1=M.events.find(e=>e.id==="a1");
+  const j=judge();
+  let best="rent",bv=-1;
+  for(const k in j.pct) if(j.pct[k]>bv){bv=j.pct[k];best=k;}
+  const topName=(SCEN.find(s=>s.k===best)||{name:best}).name;
+  const rows=[
+    {q:"AI Researcher v1（端到端闭环）",v:a1?fmtDate(effDate(a1)):"—",s:"本页模型",tag:"拟合"},
+    {q:"Superhuman AI Researcher（SAR）",v:"2027-07",s:"AIFP Q3.5 中位数",tag:"外部"},
+    {q:"TED-AI（几乎所有白领可自动化）",v:"2028–29",s:"AIFP：35–65% by 2028",tag:"外部"},
+    {q:"任务时程达 200 小时",v:fmtDate(dateAtHours(200)),s:"本页外推",tag:"拟合"},
+    {q:"劳动收入份额 2030",v:laborShare(d("2030-12-31")).toFixed(1)+"%",s:"本页拟合",tag:"拟合"},
+    {q:"22–25 岁高暴露缺口 2030",v:entryGap(d("2030-12-31")).toFixed(0)+"%",s:"本页拟合",tag:"拟合"},
+    {q:"社会反弹风险（现在）",v:blRisk(now).toFixed(0)+" / 100",s:"本页耦合",tag:"模型"},
+    {q:"默认终局",v:topName+" "+j.pct[best].toFixed(0)+"%",s:"本页评分",tag:"判断"}
+  ];
+  const cls={外部:"bl",拟合:"cy",模型:"vi",判断:"am"};
+  document.getElementById("sysTable").innerHTML=
+    '<div class="mrow" style="color:var(--dim);font-size:10.5px"><div>问题</div><div>读数</div><div>性质</div></div>'+
+    rows.map(r=>'<div class="mrow"><div style="color:var(--txt)">'+r.q+'<span class="hint"> · '+r.s+'</span></div>'+
+      '<div style="font-family:var(--mono);color:var(--cyan)">'+r.v+'</div>'+
+      '<div><span class="tag '+(cls[r.tag]||"")+'">'+r.tag+'</span></div></div>').join("");
+
+  document.getElementById("sysStamp").textContent="数据基准 "+fmtDate(now)+" · 随参数实时重算";
+
+  document.getElementById("sysPrinciples").innerHTML=[
+    {t:"观测与假设分离",d:"每个数字标注来源与置信度：测得的、拟合的、假设的、判断的，四类不混。"},
+    {t:"单指标与耦合双轨",d:"外推给上界，联立方程给反馈后的轨迹。两者的分歧本身就是信息。"},
+    {t:"一处更新，全站重算",d:"改参数、加事件、拨开关或对齐外部预测，所有图表同步刷新。"}
+  ].map(p=>'<div class="card"><div style="font-weight:620">'+p.t+'</div><div class="hint" style="margin-top:4px">'+p.d+'</div></div>').join("");
+
+  document.getElementById("sysModules").innerHTML=MODULES.map(m=>
+    '<div class="card" style="padding:11px 12px;cursor:pointer" data-goto="'+m.tab+'">'+
+    '<div style="font-weight:600;font-size:12.5px">'+m.t+'</div><div class="hint">'+m.d+'</div></div>'
+  ).join("");
+
+  document.querySelectorAll("[data-goto]").forEach(el=>{
+    el.onclick=()=>{ const b=document.querySelector('[data-tab="'+el.dataset.goto+'"]'); if(b) b.click(); };
+  });
+}
+
+/* ============================================================
+   12. 终局情景
+   ============================================================ */
+const SCEN=[
+  {k:"rent",name:"租金社会",color:"#f56565",
+   tl:"算力与能源所有者收租，多数人靠转移支付。默认路径，惯性最强。",
+   mech:"增长的收益被资本端吸收，税收仍以劳动为主，再分配只够维持生存。",
+   win:"算力/能源/土地所有者、平台股东、早期资产持有者",
+   lose:"无资产的白领与年轻人、被替代的中层管理者",
+   life:"城市双轨：有产权者住核心区，多数人住补贴住房。基本收入覆盖生存，但体面生活需要「算力配额」。教育变成争夺稀缺名额的竞赛。",
+   ind:"劳动份额 42–46%；资本收入占比 >35%；转移支付占家庭收入 >30%",
+   path:"无需决策，惯性滑入。每一次「先发展再治理」都在加固它。",
+   fail:"财政不可持续 → 民粹反弹 → 硬着陆或货币化",
+   ana:"19 世纪地主经济 + 石油租金国的混合体"},
+  {k:"dividend",name:"公民分红社会",color:"#4fd1c5",
+   tl:"公共算力基金 + 广泛分红，消费驱动。",
+   mech:"税基从劳动转向算力、数据与土地租金；主权基金持有生产性资产，按人头分红。",
+   win:"多数家庭、公共服务、被解放的照护与创作劳动",
+   lose:"超大规模平台、避税资本、垄断性中介",
+   life:"每人有「算力账户」与年度分红；工作变成可选项而非生存前提。社区、照护、手作、现场表演被重新定价。",
+   ind:"主权基金 > GDP 30%；分红占家庭收入 20–30%；劳动份额止跌回升",
+   path:"需要 F3 公共化 + F4 及时再分配，且要在资本外逃前完成。",
+   fail:"基金治理腐败 / 资本外逃 / 算力军备竞赛吞噬分红",
+   ana:"挪威主权基金 + 阿拉斯加分红，放大十倍"},
+  {k:"authoritarian",name:"效率威权",color:"#b794f4",
+   tl:"极强监控 + 极强供给，用自由换安全与秩序。",
+   mech:"安全焦虑压倒权利诉求；AI 同时分配资源与许可，行政效率极高。",
+   win:"执政联盟、安全产业、顺从的中产",
+   lose:"异议者、少数群体、独立媒体、未获许可的创业者",
+   life:"治安极好、服务极快、审批极顺；但表达、迁徙、组织受限。算法既分配福利，也分配「可信度」。",
+   ind:"监控覆盖率 >80%；行政自动化 >70%；结社自由度显著下降",
+   path:"F1 闭合 + F2 未解决 + 一次高冲击安全事件即可触发。",
+   fail:"合法性依赖持续增长，一旦停滞就非常脆弱",
+   ana:"新加坡的效率，减去制衡"},
+  {k:"fragmented",name:"分散开源",color:"#63b3ed",
+   tl:"能力广泛分布，治理碎片化，风险与自由同时上升。",
+   mech:"开源权重追平闭源，前沿能力商品化；没有全球治理，只有局部规则。",
+   win:"开发者、边缘群体、小国、快速迭代的初创",
+   lose:"中心化平台、监管机构、无法适应的传统组织",
+   life:"每个人都能在本机跑接近前沿的模型；创新极快，但欺诈、生物风险、网络攻击的门槛也极低。",
+   ind:"开源-闭源差距 <6 个月；前沿模型数量 >50；重大 AI 事故年增",
+   path:"开源追平 + 无全球治理；任何一次管制失败都会加速它。",
+   fail:"一次大规模灾难 → 强烈反弹 → 迅速回到集中化",
+   ana:"加密运动 + 开源软件运动的合体"}
+];
+function renderScenarios(){
+  const j=judge();
+  let best="rent",bv=-1;
+  for(const k in j.pct) if(j.pct[k]>bv){bv=j.pct[k];best=k;}
+  document.getElementById("scenarioGrid").innerHTML=SCEN.map(sc=>
+    '<div class="sc '+(sc.k===best?"win":"")+'">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center">'+
+    '<h3 style="color:'+sc.color+'">'+sc.name+'</h3><span class="pct">'+j.pct[sc.k].toFixed(0)+'%</span></div>'+
+    '<div class="tl">'+sc.tl+'</div>'+
+    '<div class="bar"><i style="width:'+j.pct[sc.k].toFixed(0)+'%;background:'+sc.color+'"></i></div>'+
+    '<div class="hint">'+(sc.k===best?"← 当前加权最高":"")+'</div>'+
+    '<details><summary>展开完整画像</summary><dl>'+
+    '<dt>机制</dt><dd>'+sc.mech+'</dd>'+
+    '<dt>受益</dt><dd>'+sc.win+'</dd>'+
+    '<dt>受损</dt><dd>'+sc.lose+'</dd>'+
+    '<dt>日常</dt><dd>'+sc.life+'</dd>'+
+    '<dt>指标</dt><dd>'+sc.ind+'</dd>'+
+    '<dt>路径</dt><dd>'+sc.path+'</dd>'+
+    '<dt>失败</dt><dd>'+sc.fail+'</dd>'+
+    '<dt>类比</dt><dd>'+sc.ana+'</dd>'+
+    '</dl></details></div>'
+  ).join("");
+}
+
+/* ============================================================
+   13. 设置
+   ============================================================ */
+const PARAM_DEFS=[
+  {k:"doubleDays",label:"能力倍增天数",min:60,max:240,step:1,unit:"天"},
+  {k:"anchorHours",label:"当前 T50（小时）",min:1,max:200,step:0.5,unit:"h"},
+  {k:"rsiSlope",label:"RSI logit 斜率",min:0,max:0.5,step:0.005,unit:"/月"},
+  {k:"rsiP0",label:"RSI 当前值",min:0.001,max:1,step:0.01,unit:"比例"},
+  {k:"laborSlope",label:"劳动份额斜率",min:-3,max:0,step:0.01,unit:"pp/年"},
+  {k:"entrySlope",label:"初级岗位缺口斜率",min:-15,max:0,step:0.1,unit:"pp/年"},
+  {k:"adoptionR",label:"采纳 logistic 率",min:0.05,max:1.2,step:0.01,unit:"/年"},
+  {k:"adoptionL",label:"采纳饱和上限",min:40,max:100,step:1,unit:"%"},
+  {k:"capexGrowth",label:"资本开支增速",min:1,max:3,step:0.05,unit:"×/年"},
+  {k:"judgmentAuto",label:"判断自动化度",min:0,max:100,step:1,unit:"/100"},
+  {k:"autonomyShare",label:"完全自主研发占比",min:0,max:100,step:1,unit:"%"},
+  {k:"researchShift",label:"研究自动化偏移",min:-24,max:24,step:1,unit:"月"}
+];
+function renderParams(){
+  document.getElementById("paramGrid").innerHTML=PARAM_DEFS.map(p=>
+    '<label for="p-'+p.k+'">'+p.label+'</label>'+
+    '<input type="number" id="p-'+p.k+'" data-k="'+p.k+'" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+P()[p.k]+'">'+
+    '<span class="unit">'+p.unit+'</span>'
+  ).join("");
+  document.querySelectorAll("#paramGrid input").forEach(inp=>{
+    inp.oninput=()=>{ const v=parseFloat(inp.value); if(isNaN(v)) return; P()[inp.dataset.k]=v; save(); renderAllSoon(); };
+  });
+}
+function renderFlags(){
+  const defs=[
+    {k:"responsibilityInsurance",t:"AI 责任保险 / 归责成型",type:"bool"},
+    {k:"publicComputeFunds",t:"主权算力基金（国家数）",type:"num",min:0,max:10},
+    {k:"redistributionActive",t:"大规模再分配立法启动",type:"bool"},
+    {k:"securityFirst",t:"安全优先压倒权利",type:"bool"},
+    {k:"openSourceParity",t:"开源追平闭源前沿",type:"bool"}
+  ];
+  document.getElementById("flagGrid").innerHTML=defs.map(f=>{
+    if(f.type==="bool") return '<div class="flagrow"><span>'+f.t+'</span><input type="checkbox" data-fk="'+f.k+'" '+(M.flags[f.k]?"checked":"")+'></div>';
+    return '<div class="flagrow"><span>'+f.t+'</span><input type="number" data-fk="'+f.k+'" min="'+f.min+'" max="'+f.max+'" value="'+M.flags[f.k]+'"></div>';
+  }).join("");
+  document.querySelectorAll("#flagGrid input").forEach(inp=>{
+    inp.onchange=()=>{
+      M.flags[inp.dataset.fk]=inp.type==="checkbox"?inp.checked:(parseFloat(inp.value)||0);
+      save(); renderAllSoon();
+    };
+  });
+}
+const TARGETS=[{k:"capability",t:"能力时程"},{k:"rsi",t:"RSI 进度"},{k:"labor",t:"劳动份额"},{k:"adoption",t:"企业采纳"},{k:"capex",t:"资本开支"},{k:"judgment",t:"判断自动化"}];
+function renderEventEditor(){
+  document.getElementById("eventList").innerHTML=M.events.map(e=>
+    '<div class="evtblock" data-id="'+e.id+'">'+
+    '<div class="evt">'+
+    '<input type="checkbox" '+(e.enabled?"checked":"")+' data-f="enabled">'+
+    '<input type="date" value="'+e.date+'" data-f="date">'+
+    '<input type="text" value="'+esc(e.title)+'" data-f="title">'+
+    '<select data-f="target">'+TARGETS.map(t=>'<option value="'+t.k+'" '+(e.target===t.k?"selected":"")+'>'+t.t+'</option>').join("")+'</select>'+
+    '<input type="number" step="0.05" value="'+e.mult+'" data-f="mult">'+
+    '<button class="del">×</button></div>'+
+    '<input class="evtdesc" type="text" value="'+esc(e.desc||"")+'" data-f="desc" placeholder="这个事件具体发生了什么、改变了什么">'+
+    '</div>'
+  ).join("");
+  document.querySelectorAll(".evtblock").forEach(row=>{
+    const e=M.events.find(x=>x.id===row.dataset.id);
+    row.querySelectorAll("[data-f]").forEach(inp=>{
+      inp.onchange=()=>{
+        const f=inp.dataset.f;
+        if(f==="enabled") e.enabled=inp.checked;
+        else if(f==="mult") e.mult=parseFloat(inp.value)||1;
+        else e[f]=inp.value;
+        save(); renderAllSoon();
+      };
+    });
+    row.querySelector(".del").onclick=()=>{ M.events=M.events.filter(x=>x.id!==e.id); save(); renderAll(); renderEventEditor(); };
+  });
+}
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+/* ============================================================
+   14. 主渲染
+   ============================================================ */
+function renderAll(){
+  renderKPI(); drawMain(); renderVerdict(); renderForkMini(); renderRibbon();
+  if(document.getElementById("tab-events").classList.contains("on")) renderEventsPage();
+  if(document.getElementById("tab-tree").classList.contains("on")) renderTree();
+  if(document.getElementById("tab-metrics").classList.contains("on")) renderMetrics();
+  if(document.getElementById("tab-coupling").classList.contains("on")){ renderCausal(); renderCoupling(); renderEpoch(); }
+  if(document.getElementById("tab-forecast").classList.contains("on")) renderForecast();
+  if(document.getElementById("tab-eco").classList.contains("on")) renderEco();
+  if(document.getElementById("tab-library").classList.contains("on")) renderLibrary();
+  if(document.getElementById("tab-backlash").classList.contains("on")) renderBacklash();
+  if(document.getElementById("tab-system").classList.contains("on")) renderSystem();
+  if(document.getElementById("tab-scenarios").classList.contains("on")) renderScenarios();
+}
+
+/* ============================================================
+   15. 交互
+   ============================================================ */
+function activateTab(id){
+  const btn=document.querySelector('nav button[data-tab="'+id+'"]');
+  if(!btn) return false;
+  document.querySelectorAll("nav button").forEach(b=>b.classList.remove("on"));
+  document.querySelectorAll("main section").forEach(s=>s.classList.remove("on"));
+  btn.classList.add("on");
+  document.getElementById("tab-"+id).classList.add("on");
+  if(id==="events") renderEventsPage();
+  if(id==="tree") renderTree();
+  if(id==="metrics") renderMetrics();
+  if(id==="coupling"){ renderCausal(); renderCoupling(); renderEpoch(); }
+  if(id==="forecast") renderForecast();
+  if(id==="eco") renderEco();
+  if(id==="library") renderLibrary();
+  if(id==="backlash") renderBacklash();
+  if(id==="system") renderSystem();
+  if(id==="scenarios") renderScenarios();
+  if(id==="settings"){ renderParams(); renderFlags(); renderEventEditor(); }
+  if(id==="overview") drawMain();
+  return true;
+}
+function activeTabId(){
+  const b=document.querySelector("nav button.on");
+  return b?b.dataset.tab:"overview";
+}
+function updateHash(){
+  const h=new URLSearchParams(location.hash.slice(1));
+  h.set("tab",activeTabId());
+  const str="#"+h.toString();
+  try{ history.replaceState(null,"",str); }catch(e){ location.hash=str; }
+}
+document.querySelectorAll("nav button").forEach(btn=>{
+  btn.onclick=()=>{ activateTab(btn.dataset.tab); updateHash(); };
+});
+window.addEventListener("hashchange",()=>{
+  const t=new URLSearchParams(location.hash.slice(1)).get("tab");
+  if(t && t!==activeTabId()) activateTab(t);
+});
+
+/* --- 分享链接：把当前参数/事件/开关编码进 URL（#s=...）--- */
+function b64uEncode(str){
+  return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function b64uDecode(str){
+  let s=str.replace(/-/g,"+").replace(/_/g,"/");
+  while(s.length%4) s+="=";
+  return decodeURIComponent(escape(atob(s)));
+}
+function shareURL(){
+  const h=new URLSearchParams(location.hash.slice(1));
+  h.set("s",b64uEncode(JSON.stringify(M)));
+  h.set("tab",activeTabId());
+  return location.href.split("#")[0]+"#"+h.toString();
+}
+document.querySelectorAll(".shareBtn").forEach(btn=>{
+  btn.onclick=()=>{
+    const url=shareURL();
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).then(()=>toast("分享链接已复制"),()=>prompt("复制此链接：",url));
+    }else prompt("复制此链接：",url);
+  };
+});
+
+/* --- 主图 PNG 导出 --- */
+document.getElementById("pngBtn").onclick=()=>{
+  const cv=document.getElementById("mainChart");
+  const a=document.createElement("a");
+  a.href=cv.toDataURL("image/png");
+  a.download="ai-future-t50-2024-2036.png";
+  a.click();
+  toast("已导出 PNG");
+};
+
+document.getElementById("cb-assumed").onchange=e=>{ includeAssumed=e.target.checked; markDirty(); renderAll(); };
+window.addEventListener("resize",()=>{ clearTimeout(window._rt); window._rt=setTimeout(renderAll,150); });
+
+(function(){
+  const cv=document.getElementById("mainChart"), tip=document.getElementById("tip");
+  cv.addEventListener("mousemove",ev=>{
+    if(!cv._meta) return;
+    const r=cv.getBoundingClientRect(), x=ev.clientX-r.left, {pad,x0,x1,W}=cv._meta;
+    if(x<pad.l||x>W-pad.r){ tip.style.opacity=0; return; }
+    const yr=x0+(x-pad.l)/(W-pad.l-pad.r)*(x1-x0), dt=dateOfYear(yr);
+    const near=M.events.filter(evActive).find(e=>Math.abs(yearOf(effDate(e))-yr)<0.08);
+    tip.style.opacity=1;
+    tip.style.left=Math.min(x+14,r.width-160)+"px";
+    tip.style.top=(ev.clientY-r.top-10)+"px";
+    tip.innerHTML=near
+      ? fmtDate(effDate(near))+"<br><b>"+esc(near.title)+"</b>"
+      : fmtDate(dt)+"<br><b>"+fmtHours(T50(dt))+"</b>";
+  });
+  cv.addEventListener("mouseleave",()=>tip.style.opacity=0);
+})();
+
+document.getElementById("addEvent").onclick=()=>{
+  M.events.push({id:"e"+Date.now(),enabled:true,status:"assumed",date:"2029-01-01",tag:"新",title:"新技术事件",desc:"在这里写下发生了什么，以及它改变了什么。",target:"capability",mult:1.2});
+  save(); renderEventEditor(); renderAll();
+};
+document.getElementById("exportBtn").onclick=()=>{ document.getElementById("jsonBox").value=JSON.stringify(M,null,2); toast("已生成 JSON"); };
+document.getElementById("importBtn").onclick=()=>{
+  try{ M=mergeDeep(clone(DEFAULTS),JSON.parse(document.getElementById("jsonBox").value)); save(); renderAll(); renderParams(); renderFlags(); renderEventEditor(); toast("导入成功"); }
+  catch(e){ toast("JSON 解析失败"); }
+};
+document.getElementById("resetBtn").onclick=()=>{
+  if(!confirm("确定恢复默认？所有本地修改会丢失。")) return;
+  M=clone(DEFAULTS); save(); renderAll(); renderParams(); renderFlags(); renderEventEditor(); toast("已恢复默认");
+};
+function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(window._tt); window._tt=setTimeout(()=>t.classList.remove("on"),1800); }
+
+/* 启动 */
+renderAll();
+
+/* URL 指定的 tab 在首屏渲染后激活（激活函数内部会补渲染该页） */
+(function(){
+  const t=new URLSearchParams(location.hash.slice(1)).get("tab");
+  if(t && t!=="overview") activateTab(t);
+})();
+
+/* ============================================================
+   16. 自检测试（?test=1）
+   对核心纯函数做不变量与逆运算检查，防止后续改动悄悄破坏模型。
+   打开方式：index.html?test=1
+   ============================================================ */
+function runSelfTests(){
+  const out=[];
+  const ok=(name,cond,msg)=>out.push({name,pass:!!cond,msg:msg||""});
+  const near=(a,b,eps)=>Math.abs(a-b)<=eps;
+
+  /* --- 时程模型 --- */
+  const now=d(P().anchorDate);
+  ok("T50(锚点) = anchorHours", near(T50(now),P().anchorHours,1e-6));
+  let mono=true, prev=T50(d("2026-01-01"));
+  for(let y=2026.5;y<=2036;y+=0.5){ const v=T50(dateOfYear(y)); if(v<prev-1e-6) mono=false; prev=v; }
+  ok("T50 随时间单调不减", mono);
+  [200,2000,20000].forEach(h=>{
+    const dt=dateAtHours(h);
+    ok("dateAtHours("+h+") 可逆", near(T50(dt),h,h*0.02), "T50(返回值)="+T50(dt).toFixed(1)+"h");
+  });
+  const mb=mcBand();
+  let bandOK=true;
+  mb.grid.forEach((_,i)=>{ if(!(mb.p10[i]<=mb.p50[i]&&mb.p50[i]<=mb.p90[i])) bandOK=false; });
+  ok("蒙特卡洛带 p10 ≤ p50 ≤ p90", bandOK);
+  const mc=mcCross(200);
+  ok("200h 穿越在 MC 带内", mc.p10&&mc.p90&&mc.p90<=yearOf(dateAtHours(200))+0.26&&mc.p10>=yearOf(dateAtHours(200))-0.26,
+    "p90(快)="+(mc.p90?mc.p90.toFixed(2):"—")+" p10(慢)="+(mc.p10?mc.p10.toFixed(2):"—"));
+
+  /* --- RSI / 劳动 / 反弹 --- */
+  ok("rsiP ∈ (0,1)", rsiP(now)>0 && rsiP(now)<1);
+  [0.5,0.9].forEach(p=>{
+    const dt=dateAtRsi(p);
+    ok("dateAtRsi("+p+") 可逆", near(rsiP(dt),p,0.005), "rsiP="+rsiP(dt).toFixed(4));
+  });
+  ok("laborShare 落在 [20,90]", laborShare(now)>=20 && laborShare(now)<=90);
+  ok("laborShare 2030 低于现在", laborShare(d("2030-12-31")) <= laborShare(now)+1e-9);
+  const blNow=blRisk(now);
+  ok("blRisk ∈ [0,100]", blNow>=0 && blNow<=100, blNow.toFixed(1));
+
+  /* --- RK4 求解器（dt 单位：月；yr 单位：年）--- */
+  {
+    const coef={a:0.12,b:0.08,d:0.012,eta:1.0,theta:0.10};
+    const s0=[0.2,0.3,0.1,51,-15,0.2,0.05], yr0=2025.0;  // 该区间无假设事件，方程光滑
+    const norm=v=>Math.sqrt(v.reduce((a,x)=>a+x*x,0));
+    const advance=(h,n)=>{ let s=s0,y=yr0; for(let i=0;i<n;i++){ s=rk4Step(s,y,h,coef); y+=h/12; } return s; };
+    const one=advance(0.5,1), two=advance(0.25,2), four=advance(0.125,4);
+    const e1=norm(one.map((v,i)=>v-two[i]));
+    const e2=norm(two.map((v,i)=>v-four[i]));
+    const ratio=e1/e2;
+    ok("RK4 四阶收敛（步长减半误差 ≈ /16）", ratio>9 && ratio<25, "ratio="+ratio.toFixed(1));
+    const arr=jointSim();
+    let cmono=true;
+    for(let i=1;i<arr.length;i++) if(arr[i].C<arr[i-1].C-1e-9) cmono=false;
+    ok("联合模型 C 单调不减", cmono);
+    ok("联合模型 L 有界 [20,90]", arr.every(p=>p.L>=20&&p.L<=90));
+  }
+
+  /* --- Epoch / GATE --- */
+  {
+    const ed=epochDecomp();
+    ok("Epoch 隐含倍增接近 METR 实测（±15 天）", Math.abs(ed.implied-P().doubleDays)<15, "隐含 "+ed.implied.toFixed(0)+" 天 vs "+P().doubleDays+" 天");
+    const cs=gateCrossings();
+    const nums=cs.map(c=>parseFloat(String(c.date).match(/(\d{4})-(\d{2})/)?.[0]?.replace("-","."))).filter(v=>isFinite(v));
+    let gmono=true;
+    for(let i=1;i<nums.length;i++) if(nums[i]<nums[i-1]-0.02) gmono=false;
+    ok("GATE 穿越点随 f 单调", gmono);
+  }
+
+  /* --- 技能树 --- */
+  ok("技能树依赖校验通过", validateTree().length===0, validateTree().join("；"));
+  {
+    const rnd=mulberry32(7);
+    const gates={F1:"f1a",F2:"f2b",F3:"f3b",F4:"f4b"};
+    const t=simOnce(rnd,gates);
+    ok("确定性时间线：s5 有限且晚于 s3", isFinite(t.s5) && t.s5>t.s3, "s3="+t.s3.toFixed(1)+" s5="+t.s5.toFixed(1));
+  }
+
+  /* --- 序列化 --- */
+  ok("mergeDeep 深合并", (()=>{ const r=mergeDeep({a:{x:1,y:2}},{a:{y:3}}); return r.a.x===1&&r.a.y===3; })());
+  ok("分享状态可往返", (()=>{ const s=b64uEncode(JSON.stringify({k:"中文值"})); return JSON.parse(b64uDecode(s)).k==="中文值"; })());
+
+  return out;
+}
+(function(){
+  if(new URLSearchParams(location.search).get("test")!=="1") return;
+  const results=runSelfTests();
+  const np=results.filter(r=>r.pass).length;
+  console.log("[自检] "+np+"/"+results.length+" 通过");
+  results.forEach(r=>console.log((r.pass?"✓":"✗")+" "+r.name+(r.msg?"  ("+r.msg+")":"")));
+  const p=document.createElement("div");
+  p.id="testPanel";
+  p.innerHTML='<h3>自检测试 <span style="color:'+(np===results.length?"var(--green)":"var(--red)")+'">'+np+"/"+results.length+'</span>'+
+    '<button class="btn" style="padding:3px 10px;font-size:11px" onclick="document.getElementById(\'testPanel\').remove()">关闭</button></h3>'+
+    results.map(r=>'<div class="tp"><span style="color:'+(r.pass?"var(--green)":"var(--red)")+'">'+(r.pass?"✓":"✗")+'</span>'+
+      '<span class="nm">'+esc(r.name)+'</span><span class="dt">'+esc(r.msg)+'</span></div>').join("");
+  document.body.appendChild(p);
+})();
+
+/* 研究自动化偏移：独立绑定，不依赖事件页是否打开 */
+(function(){
+  const rs=document.getElementById("p-researchShift");
+  if(!rs) return;
+  rs.value=P().researchShift;
+  rs.oninput=()=>{ P().researchShift=parseInt(rs.value,10)||0; save(); renderAllSoon(); };
+})();
+
+/* 技能树年份滑块 */
+(function(){
+  const ty=document.getElementById("treeYear");
+  if(!ty) return;
+  ty.oninput=()=>{ treeYear=parseFloat(ty.value); renderTree(); };
+})();
+
+/* 技能树模拟与优化 */
+(function(){
+  const b=document.getElementById("simBtn");
+  if(b) b.onclick=()=>{
+    b.textContent="运行中…";
+    setTimeout(()=>{ runTreeSim(8000); b.textContent="重新模拟"; },20);
+  };
+  const o=document.getElementById("optBtn");
+  if(o) o.onclick=optimizeLayout;
+  const c=document.getElementById("critToggle");
+  if(c) c.onchange=()=>{ showCrit=c.checked; renderTree(); };
+})();</script>
+</body>
+</html>
