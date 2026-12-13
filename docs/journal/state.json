@@ -1,0 +1,53 @@
+{
+  "firstRun": true,
+  "lastRun": "2026-12-13T16:20:04.210Z",
+  "seen": {
+    "metr_links": [
+      "https://metr.org/notes/2026-12-11-agents-vs-adversaries/",
+      "https://metr.org/notes/2026-12-05-possible-explanation-for-trend-break-discrepancies/"
+    ],
+    "aifp_links": [
+      "https://blog.aifutures.org/p/on-dwarkeshs-deployment-lag-proposal",
+      "https://blog.aifutures.org/p/analyzing-sb-27-keeping-human-control"
+    ],
+    "fri_links": [
+      "https://forecastingresearch.substack.com/p/forecasting-the-risk-of-a-large-scale",
+      "https://forecastingresearch.substack.com/p/notes-on-the-ai-forecasting-agenda"
+    ],
+    "epoch": [
+      "/gradient-updates/an-update-on-ais-most-important-number",
+      "/gradient-updates/9-big-questions-benchmarks-can-help-answer",
+      "/gradient-updates/will-financing-bottleneck-ai-compute",
+      "/gradient-updates/openai-accidentally-hacked-hugging-face",
+      "/gradient-updates/the-missing-half-of-ai-futurism-debates",
+      "/gradient-updates/what-we-learned-from-1604-chinese-ai-job-postings",
+      "/gradient-updates/toward-an-onet-for-ai-rnd",
+      "/gradient-updates/are-mythos-cyber-capabilities-overhyped",
+      "/gradient-updates/controlling-the-capital-after-agi",
+      "/gradient-updates/is-a-compute-crunch-coming"
+    ],
+    "lesswrong_links": [
+      "https://www.lesswrong.com/posts/5AC8EPqLygiFdEMBM/why-i-m-skeptical-of-ai-existential-risk",
+      "https://www.lesswrong.com/posts/3LcxnbcCbktgqypHd/risk-rises-for-anthropic-s-model-7",
+      "https://www.lesswrong.com/posts/WonBh834oWRrtSkXD/walking-through-perfect-condensation",
+      "https://www.lesswrong.com/posts/T9eCXfFLJxgp7Q98a/reproducing-28-blacklight-pseudorandom-data-findings",
+      "https://www.lesswrong.com/posts/BbGpwfcPcaB27X29B/parenting-tip-you-have-to-try-a-bite",
+      "https://www.lesswrong.com/posts/H7yMn6eesKC8nfCdq/an-attempt-at-replicating-the-oai-monitor-suppression",
+      "https://www.lesswrong.com/posts/JzpBpT6FqqvMr7WdL/billy-goat-farm-dandling",
+      "https://www.lesswrong.com/posts/5KnaTHZDJn4KFKkRK/usg-does-not-coherently-love-americans-because-it-is",
+      "https://www.lesswrong.com/posts/YT3dtYWtYEbvSJhhs/you-don-t-have-to-be-an-ai-doomer-to-work-on-ai-safety",
+      "https://www.lesswrong.com/posts/jfeaqz9AQvRqXxdSa/averyman-s-decision"
+    ],
+    "importai_links": [
+      "https://importai.substack.com/p/import-ai-484-semi-autonomous-ai"
+    ],
+    "act_links": [
+      "https://www.astralcodexten.com/p/questionable-metaphors",
+      "https://www.astralcodexten.com/p/the-paradoxes-of-utilitarianism-arent",
+      "https://www.astralcodexten.com/p/three-experiences-i-didnt-learn-anything",
+      "https://www.astralcodexten.com/p/paradoxes-of-prescriptivism",
+      "https://www.astralcodexten.com/p/testing-the-multiple-stage-fallacy",
+      "https://www.astralcodexten.com/p/open-thread-463"
+    ]
+  }
+}

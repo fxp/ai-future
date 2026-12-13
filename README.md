@@ -11,12 +11,14 @@ ai-future/
 ├── README.md                      # 本文件（操作手册）
 ├── docs/
 │   ├── 预测框架.md                 # 框架规格书：方程、参数、判读规则、校准（v2.2）
+│   ├── journal/                    # 每日抓取 digest + 框架影响分析（自动管道）
 │   ├── 分支树.md                   # 定性推演：S0–S5 与 F1–F4
 │   ├── 量化仪表盘.md               # 指标、拟合、穿越点
 │   ├── RSI研究综述与预测框架.md      # RSI 预测方法综述（v1.0）
 │   ├── RSI-Deep-Research-Report.md # RSI 深度研究报告（v2.0）
 │   └── DeepResearch-任务书-RSI.md  # 研究任务书
 └── scripts/
+    ├── fetch_news.mjs              # 每日抓取脚本（零依赖）
     └── fit_metrics.py             # 指标拟合脚本（纯标准库）
 ```
 
