@@ -1,6 +1,6 @@
 {
   "firstRun": true,
-  "lastRun": "2026-12-13T16:20:04.210Z",
+  "lastRun": "2026-12-15T00:30:23.649Z",
   "seen": {
     "metr_links": [
       "https://metr.org/notes/2026-12-11-agents-vs-adversaries/",
@@ -27,6 +27,16 @@
       "/gradient-updates/is-a-compute-crunch-coming"
     ],
     "lesswrong_links": [
+      "https://www.lesswrong.com/posts/Dwfd5SGqXbdpAwanG/recursive-self-accumulation",
+      "https://www.lesswrong.com/posts/DhoNHicdaeGzdxXjh/how-we-learned-to-control-trains",
+      "https://www.lesswrong.com/posts/YRPpy5X5ABMF3QAGY/dissociated-reasoning-rl-can-make-a-model-s-answer-1",
+      "https://www.lesswrong.com/posts/nNRjym2oPqq26hQdR/which-tokens-lead-to-emergent-misalignment",
+      "https://www.lesswrong.com/posts/ne6iygGE58yXmEtTq/how-to-write-a-good-quiz",
+      "https://www.lesswrong.com/posts/CJG8Not7asxJDNvFR/don-t-get-sick-during-crunch-time-i-e-tessa-s-recs-on",
+      "https://www.lesswrong.com/posts/r6xFjvGpCw8vicMEY/extremes-are-insidious-and-the-world-is-confusing",
+      "https://www.lesswrong.com/posts/v6ys965uYBPBcsi7f/how-sex-makes-evolution-more-efficient",
+      "https://www.lesswrong.com/posts/v7ZrQtyXq8eBynrWt/a-country-of-rabbis-in-a-data-center",
+      "https://www.lesswrong.com/posts/wezFEHrvETKMPpzYP/adult-human-intelligence-amplification-research-agenda",
       "https://www.lesswrong.com/posts/5AC8EPqLygiFdEMBM/why-i-m-skeptical-of-ai-existential-risk",
       "https://www.lesswrong.com/posts/3LcxnbcCbktgqypHd/risk-rises-for-anthropic-s-model-7",
       "https://www.lesswrong.com/posts/WonBh834oWRrtSkXD/walking-through-perfect-condensation",
