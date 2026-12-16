@@ -1,8 +1,9 @@
 {
   "firstRun": true,
-  "lastRun": "2026-12-15T00:30:23.649Z",
+  "lastRun": "2026-12-16T00:30:34.664Z",
   "seen": {
     "metr_links": [
+      "https://metr.org/blog/2026-12-15-monitorability/",
       "https://metr.org/notes/2026-12-11-agents-vs-adversaries/",
       "https://metr.org/notes/2026-12-05-possible-explanation-for-trend-break-discrepancies/"
     ],
@@ -27,6 +28,16 @@
       "/gradient-updates/is-a-compute-crunch-coming"
     ],
     "lesswrong_links": [
+      "https://www.lesswrong.com/posts/nsBbu9pXjNHDRjeri/going-back-to-my-old-piano-sounds",
+      "https://www.lesswrong.com/posts/3ofkWMswJinbR9okJ/let-s-talk-about-where-science-is-headed-and-where-we-want",
+      "https://www.lesswrong.com/posts/AZpRXR3TAMpALqcJF/vegas-books-for-bayesianism",
+      "https://www.lesswrong.com/posts/Ny2MqGYXDxKfJAFdY/concrete-tais-problems-to-hand-off-to-ais-red-team-blue-team",
+      "https://www.lesswrong.com/posts/3grY53336L3BNDycD/comparing-anthropic-s-and-openai-s-ai-r-and-d-metrics",
+      "https://www.lesswrong.com/posts/o4WkH36PtLBw7ZX4v/the-drunk-lens-inducing-disinhibition-in-language-models-1",
+      "https://www.lesswrong.com/posts/t2xHCNGM2iWaRLnRC/refusal-lives-in-a-few-extreme-neurons",
+      "https://www.lesswrong.com/posts/t7WcapHR6rpnjpw4C/manifund-s-big-nonprofits-post-2026",
+      "https://www.lesswrong.com/posts/FDKXomm6DBuLwyLdN/the-decline-and-fall-of-the-alignment-forum",
+      "https://www.lesswrong.com/posts/tgbH6dXFySZFSkBSj/ai-agents-enable-mass-profiling",
       "https://www.lesswrong.com/posts/Dwfd5SGqXbdpAwanG/recursive-self-accumulation",
       "https://www.lesswrong.com/posts/DhoNHicdaeGzdxXjh/how-we-learned-to-control-trains",
       "https://www.lesswrong.com/posts/YRPpy5X5ABMF3QAGY/dissociated-reasoning-rl-can-make-a-model-s-answer-1",
