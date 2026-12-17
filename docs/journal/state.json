@@ -1,6 +1,6 @@
 {
   "firstRun": true,
-  "lastRun": "2026-12-16T00:30:34.664Z",
+  "lastRun": "2026-12-17T00:31:14.788Z",
   "seen": {
     "metr_links": [
       "https://metr.org/blog/2026-12-15-monitorability/",
@@ -28,6 +28,16 @@
       "/gradient-updates/is-a-compute-crunch-coming"
     ],
     "lesswrong_links": [
+      "https://www.lesswrong.com/posts/ss4oaakiXLe4trqsn/when-could-ai-survive-without-us",
+      "https://www.lesswrong.com/posts/8uKDmHtQjRKsDzDci/loeb-v-united-states-v-curry-v-united-states",
+      "https://www.lesswrong.com/posts/AiW6q2BmKmyzgsXo4/compilation-of-my-jhana-experiences-in-2025",
+      "https://www.lesswrong.com/posts/rkWE9rsbjn2MnwEAN/some-weird-things-about-chips-part-2",
+      "https://www.lesswrong.com/posts/BMpoqyJzzE2vbiBxr/my-statement-for-rhode-island-v-openai",
+      "https://www.lesswrong.com/posts/aGrH2awzv57tZxCze/obstacles-to-scalable-oversight-1",
+      "https://www.lesswrong.com/posts/5WK4eKbQhqyhyHozF/interpersonal-attention",
+      "https://www.lesswrong.com/posts/hiRBoSyx8BnLHByzF/considering-supporting-evitable",
+      "https://www.lesswrong.com/posts/fgh4fhyYxWx3AAcJN/empirical-scalable-oversight-at-resolution",
+      "https://www.lesswrong.com/posts/3XyThhGB2oC5wq7NB/acx-meetup-boyar-the-second-worst-job-in-the-world",
       "https://www.lesswrong.com/posts/nsBbu9pXjNHDRjeri/going-back-to-my-old-piano-sounds",
       "https://www.lesswrong.com/posts/3ofkWMswJinbR9okJ/let-s-talk-about-where-science-is-headed-and-where-we-want",
       "https://www.lesswrong.com/posts/AZpRXR3TAMpALqcJF/vegas-books-for-bayesianism",
@@ -63,6 +73,8 @@
       "https://importai.substack.com/p/import-ai-484-semi-autonomous-ai"
     ],
     "act_links": [
+      "https://www.astralcodexten.com/p/why-catholic-conversions-in-tech",
+      "https://www.astralcodexten.com/p/open-thread-464",
       "https://www.astralcodexten.com/p/questionable-metaphors",
       "https://www.astralcodexten.com/p/the-paradoxes-of-utilitarianism-arent",
       "https://www.astralcodexten.com/p/three-experiences-i-didnt-learn-anything",
