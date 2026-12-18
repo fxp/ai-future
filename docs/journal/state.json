@@ -1,6 +1,6 @@
 {
   "firstRun": true,
-  "lastRun": "2026-12-17T00:31:14.788Z",
+  "lastRun": "2026-12-18T00:30:22.564Z",
   "seen": {
     "metr_links": [
       "https://metr.org/blog/2026-12-15-monitorability/",
@@ -28,6 +28,16 @@
       "/gradient-updates/is-a-compute-crunch-coming"
     ],
     "lesswrong_links": [
+      "https://www.lesswrong.com/posts/2daA3CmjfSEqKBuyJ/interventions-to-reduce-reward-hacking-promises-help-deals",
+      "https://www.lesswrong.com/posts/xEWSmAuvvmKhAnp8d/ai-safety-needs-structured-evidence",
+      "https://www.lesswrong.com/posts/KQwPdWPQkDdWEnQom/where-you-can-help-with-ai-safety-communications-work",
+      "https://www.lesswrong.com/posts/zXH8zdxjh2MnivEkx/training-on-friendly-update-aware-reasoning-can-generalize",
+      "https://www.lesswrong.com/posts/zrhjpdzSqBHxxREdf/rsi-too-soon-and-more-web-estimation-problems-with-ai-trials",
+      "https://www.lesswrong.com/posts/hCgg7Zzwx2PHPNEax/why-i-like-input-controls-for-pacing-ai-development",
+      "https://www.lesswrong.com/posts/79sqCfrPT9BDne4SC/plumbers-in-peril",
+      "https://www.lesswrong.com/posts/xPerFCDkQskDgcoCs/sunlight-fund-4-weeks-in",
+      "https://www.lesswrong.com/posts/HLavzhxX33bJ7rroD/reinforcing-long-term-ai-r-and-d-decision-making-can-make",
+      "https://www.lesswrong.com/posts/xmBYhpaECMRJjKo8m/linkpost-evidence-from-scaling-agents-at-anthropic",
       "https://www.lesswrong.com/posts/ss4oaakiXLe4trqsn/when-could-ai-survive-without-us",
       "https://www.lesswrong.com/posts/8uKDmHtQjRKsDzDci/loeb-v-united-states-v-curry-v-united-states",
       "https://www.lesswrong.com/posts/AiW6q2BmKmyzgsXo4/compilation-of-my-jhana-experiences-in-2025",
@@ -73,6 +83,8 @@
       "https://importai.substack.com/p/import-ai-484-semi-autonomous-ai"
     ],
     "act_links": [
+      "https://www.astralcodexten.com/p/load-bearing",
+      "https://www.astralcodexten.com/p/supplements-ive-stuck-with",
       "https://www.astralcodexten.com/p/why-catholic-conversions-in-tech",
       "https://www.astralcodexten.com/p/open-thread-464",
       "https://www.astralcodexten.com/p/questionable-metaphors",
