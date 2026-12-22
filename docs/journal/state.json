@@ -1,8 +1,10 @@
 {
   "firstRun": true,
-  "lastRun": "2026-12-18T00:30:22.564Z",
+  "lastRun": "2026-12-22T11:03:10.916Z",
   "seen": {
     "metr_links": [
+      "https://metr.org/notes/2026-12-19-five-basic-questions-about-reward-hacking/",
+      "https://metr.org/blog/2026-12-17-hawk/",
       "https://metr.org/blog/2026-12-15-monitorability/",
       "https://metr.org/notes/2026-12-11-agents-vs-adversaries/",
       "https://metr.org/notes/2026-12-05-possible-explanation-for-trend-break-discrepancies/"
@@ -12,6 +14,7 @@
       "https://blog.aifutures.org/p/analyzing-sb-27-keeping-human-control"
     ],
     "fri_links": [
+      "https://forecastingresearch.substack.com/p/hard-to-verify-tasks-a-review-of",
       "https://forecastingresearch.substack.com/p/forecasting-the-risk-of-a-large-scale",
       "https://forecastingresearch.substack.com/p/notes-on-the-ai-forecasting-agenda"
     ],
@@ -28,6 +31,26 @@
       "/gradient-updates/is-a-compute-crunch-coming"
     ],
     "lesswrong_links": [
+      "https://www.lesswrong.com/posts/LBnfBtwxRPBwWMKFR/a-dialogue-on-agi-timelines",
+      "https://www.lesswrong.com/posts/XpSLaKCvv8sQ4nb2h/starburst-and-perplexity",
+      "https://www.lesswrong.com/posts/iQpACHToZuRsrKcuJ/handoverism-is-about-power",
+      "https://www.lesswrong.com/posts/w3AwTzdkubiz5nTQr/the-new-threat-to-quiet",
+      "https://www.lesswrong.com/posts/RA9wynAz5LiHSZ9ys/time-to-influence-the-future",
+      "https://www.lesswrong.com/posts/hqbk47kqbdNu9K9nG/reminder-to-live-a-highly-opinionated-piece-of-advice-based",
+      "https://www.lesswrong.com/posts/aiWg2nPeMHTsLBFJH/koalia-a-free-six-week-intro-cohort-on-digital-minds-and-ai",
+      "https://www.lesswrong.com/posts/XwPxgEq8ArQiH367y/shared-value-bias-can-a-stereotype-justify-unfair-blame",
+      "https://www.lesswrong.com/posts/Go9j4YoTZ6uoFpjdc/notes-on-predicting-task-difficulty",
+      "https://www.lesswrong.com/posts/pegSBPkfdxcDcjRXS/we-don-t-know-if-compute-verification-works-against-people",
+      "https://www.lesswrong.com/posts/SN4dSrJRmq5jKZjv5/we-are-close-to-gods-and-on-the-far-side",
+      "https://www.lesswrong.com/posts/TheaZC3uLW3iMrE34/mythos-5-2-memorized-linuxarena-a-case-for-simulated-control-1",
+      "https://www.lesswrong.com/posts/k3eaTE2HJ3akkEq6w/five-basic-questions-about-reward-hacking-on-metr-tasks",
+      "https://www.lesswrong.com/posts/wJXx8yhgEZsuHKwfj/america-winning-ai-frames-that-might-plausibly-work",
+      "https://www.lesswrong.com/posts/EzZCxpbJdTWobnwzd/fear-and-hate-impair-truth-seeking-in-ai-discourse",
+      "https://www.lesswrong.com/posts/PDACeHcsevoHB659Y/twelve-days-of-takeoff",
+      "https://www.lesswrong.com/posts/WxuHp7mSdbXo3HbAZ/the-local-loss-landscape-of-tinystories-1",
+      "https://www.lesswrong.com/posts/gjrgGQ4McMXS4hc6d/how-powerful-are-anthropic-s-internal-models",
+      "https://www.lesswrong.com/posts/mSw9yjbExw2LeJiCn/don-t-starve-yourself-to-stop-ai",
+      "https://www.lesswrong.com/posts/PuJNFGdwDRGmASNFi/a-legal-economic-framework-for-ai-control",
       "https://www.lesswrong.com/posts/2daA3CmjfSEqKBuyJ/interventions-to-reduce-reward-hacking-promises-help-deals",
       "https://www.lesswrong.com/posts/xEWSmAuvvmKhAnp8d/ai-safety-needs-structured-evidence",
       "https://www.lesswrong.com/posts/KQwPdWPQkDdWEnQom/where-you-can-help-with-ai-safety-communications-work",
@@ -83,6 +106,8 @@
       "https://importai.substack.com/p/import-ai-484-semi-autonomous-ai"
     ],
     "act_links": [
+      "https://www.astralcodexten.com/p/open-thread-465",
+      "https://www.astralcodexten.com/p/acx-survey-results-2026",
       "https://www.astralcodexten.com/p/load-bearing",
       "https://www.astralcodexten.com/p/supplements-ive-stuck-with",
       "https://www.astralcodexten.com/p/why-catholic-conversions-in-tech",
