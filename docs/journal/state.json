@@ -1,8 +1,11 @@
 {
   "firstRun": true,
-  "lastRun": "2026-12-22T11:03:10.916Z",
+  "lastRun": "2026-12-23T01:03:15.983Z",
   "seen": {
     "metr_links": [
+      "https://metr.org/blog/2026-12-22-anthropic-control-assessment/",
+      "https://metr.org/blog/2026-12-22-anthropic-alignment-assessment/",
+      "https://metr.org/blog/2026-12-22-amazon-ergo/",
       "https://metr.org/notes/2026-12-19-five-basic-questions-about-reward-hacking/",
       "https://metr.org/blog/2026-12-17-hawk/",
       "https://metr.org/blog/2026-12-15-monitorability/",
@@ -31,6 +34,16 @@
       "/gradient-updates/is-a-compute-crunch-coming"
     ],
     "lesswrong_links": [
+      "https://www.lesswrong.com/posts/N3LHaPaHHyny4oGNd/independent-assessment-of-anthropic-s-agent-control-and",
+      "https://www.lesswrong.com/posts/uismuuDD64ZhmcTLJ/you-can-care-about-ai-systems-before-knowing-whether-they-re",
+      "https://www.lesswrong.com/posts/FGdMJgonhrwewLJne/independent-assessment-of-plausible-worst-case-misalignment",
+      "https://www.lesswrong.com/posts/F6Z54L5QxSzbQSJjH/powerful-judges-asymmetric-advantages-for-detecting-reward",
+      "https://www.lesswrong.com/posts/RDK3b9TAWhvS3iMAW/claude-opus-5-6-and-sonnet-5-6-the-system-card",
+      "https://www.lesswrong.com/posts/wLwm8EQ9t9F576wdW/gradient-steering-is-necessary-for-deep-alignment",
+      "https://www.lesswrong.com/posts/P9KEfWBATPKwwDxLN/introducing-decision-assistants",
+      "https://www.lesswrong.com/posts/jXrFWXqoQtNGgyWnr/which-arguments-about-digital-consciousness-convince",
+      "https://www.lesswrong.com/posts/ogyLkJ2ba9yCaEFxh/emergent-nudge-conditional-misalignment-from-on-policy-1",
+      "https://www.lesswrong.com/posts/zryWamqgAFgTXxoCE/now-is-the-golden-age-of-purpose",
       "https://www.lesswrong.com/posts/LBnfBtwxRPBwWMKFR/a-dialogue-on-agi-timelines",
       "https://www.lesswrong.com/posts/XpSLaKCvv8sQ4nb2h/starburst-and-perplexity",
       "https://www.lesswrong.com/posts/iQpACHToZuRsrKcuJ/handoverism-is-about-power",
@@ -106,6 +119,7 @@
       "https://importai.substack.com/p/import-ai-484-semi-autonomous-ai"
     ],
     "act_links": [
+      "https://www.astralcodexten.com/p/the-terrible-two",
       "https://www.astralcodexten.com/p/open-thread-465",
       "https://www.astralcodexten.com/p/acx-survey-results-2026",
       "https://www.astralcodexten.com/p/load-bearing",
