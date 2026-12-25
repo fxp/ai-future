@@ -1,6 +1,6 @@
 {
   "firstRun": true,
-  "lastRun": "2026-12-24T13:26:37.304Z",
+  "lastRun": "2026-12-25T12:41:24.352Z",
   "seen": {
     "metr_links": [
       "https://metr.org/blog/2026-12-22-anthropic-control-assessment/",
@@ -35,6 +35,16 @@
       "/gradient-updates/is-a-compute-crunch-coming"
     ],
     "lesswrong_links": [
+      "https://www.lesswrong.com/posts/uArHfNkLidZPihM25/intro-to-modeling-rsi-part-1-rising-effort-falling",
+      "https://www.lesswrong.com/posts/WXjCfjpfcGRZ5sjJQ/ai-as-normal-technology-when-does-complexity-prevent-extreme",
+      "https://www.lesswrong.com/posts/d5RJD3h3kCQghXjSz/socializing-p-doom-and-privatizing-p-god",
+      "https://www.lesswrong.com/posts/MPvPeqWFAaet93Hmr/hosting-my-own-comments",
+      "https://www.lesswrong.com/posts/8qKC3JrkPXSN8cemz/good-luck-proving-a-frontier-model-has-seen-an-eval",
+      "https://www.lesswrong.com/posts/Ls9Sbm2CaivwMPuZ2/hi-my-first-post-here",
+      "https://www.lesswrong.com/posts/ZGJLn6ZjsgvNmdxgb/8-ideas-about-agent-human-communication",
+      "https://www.lesswrong.com/posts/gxb5Bg5Gyr4AFTnKp/is-chronological-information-responsible-for-pangram-s-low",
+      "https://www.lesswrong.com/posts/SxnudX4uMXgGF4G7t/what-is-going-to-happen-by-christmas",
+      "https://www.lesswrong.com/posts/eDQesHEZZaWts2Fe6/latent-reasoning-knows-where-it-is-not-how-it-got-there",
       "https://www.lesswrong.com/posts/beLsNgEetWX6zfxGm/better-verification-tech-is-not-the-current-bottleneck",
       "https://www.lesswrong.com/posts/tbz3LhvkN5epzFojY/sovereigns-are-coming-keeping-them-sane-is-necessary-for",
       "https://www.lesswrong.com/posts/NLEvCa6mLWzwqngKd/eim-1-could-be-a-superpersuader-and-i-m-not-sure-how-to-feel",
@@ -130,6 +140,7 @@
       "https://importai.substack.com/p/import-ai-484-semi-autonomous-ai"
     ],
     "act_links": [
+      "https://www.astralcodexten.com/p/what-child-is-this",
       "https://www.astralcodexten.com/p/the-hard-problem-of-consciousness",
       "https://www.astralcodexten.com/p/the-terrible-two",
       "https://www.astralcodexten.com/p/open-thread-465",
