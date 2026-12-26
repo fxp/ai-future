@@ -11,6 +11,7 @@ ai-future/
 ├── README.md                      # 本文件（操作手册）
 ├── docs/
 │   ├── 预测框架.md                 # 框架规格书：方程、参数、判读规则、校准（v2.2）
+│   ├── unified-sota-model.md       # U-AI v1.0 统一四层结构贝叶斯 SOTA 预测模型报告
 │   ├── models-atlas.md             # 全量 18 个预测模型统一图谱（M1–M10 可复算 + R1–R8 外部参照）
 │   ├── reproduced-models-2026-12.md # 新模型催生的 M7–M10 复现与预测报告（2026-12-25）
 │   ├── journal/                    # 每日抓取 digest + 框架影响分析（自动管道）
@@ -22,7 +23,8 @@ ai-future/
 └── scripts/
     ├── fetch_news.mjs              # 每日抓取脚本（零依赖）
     ├── fit_metrics.py              # 指标拟合脚本（纯标准库）
-    └── reproduce_new_models.py     # 新模型催生的 M7–M10 复现与预测脚本（纯标准库）
+    ├── reproduce_new_models.py     # 新模型催生的 M7–M10 复现与预测脚本（纯标准库）
+    └── unified_sota_model.py       # U-AI v1.0 统一四层结构贝叶斯 SOTA 模型（N=2000 LHS）
 ```
 
 ---
