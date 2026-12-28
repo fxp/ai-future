@@ -1,6 +1,6 @@
 {
   "firstRun": true,
-  "lastRun": "2026-12-27T15:43:49.278Z",
+  "lastRun": "2026-12-28T00:50:59.676Z",
   "seen": {
     "metr_links": [
       "https://metr.org/blog/2026-12-22-anthropic-control-assessment/",
@@ -35,6 +35,13 @@
       "/gradient-updates/is-a-compute-crunch-coming"
     ],
     "lesswrong_links": [
+      "https://www.lesswrong.com/posts/QfWsiQWnn3b4KFsJe/a-fishy-gamble-llm-agents-do-as-their-fellows-say-not-as",
+      "https://www.lesswrong.com/posts/5GziPfX7iNyipodsk/investigating-how-loras-make-an-llm-better-at-arithmetic-how",
+      "https://www.lesswrong.com/posts/rD6re7EEqEoKqPf92/expected-utility-maximisation-for-halfer-copies",
+      "https://www.lesswrong.com/posts/Zt5H5yiHGvL3B8JqJ/has-the-death-of-ex-vivo-cell-therapy-been-greatly",
+      "https://www.lesswrong.com/posts/EMu2Wh3pSzjdWKvA3/ode-to-a-wedding",
+      "https://www.lesswrong.com/posts/m4m4R5NQMMJi7t6my/what-reward-hacking-looks-like",
+      "https://www.lesswrong.com/posts/dCyDsa6tLsRcyfpN4/steering-toward-the-assistant-axis-suppresses-reward-hacking",
       "https://www.lesswrong.com/posts/RMckLtiAwdoBuAbSn/one-in-a-trillion-we-need-a-social-contract-for-agents",
       "https://www.lesswrong.com/posts/Y3SpK2BguukmdWMBp/containment-isn-t-a-moat",
       "https://www.lesswrong.com/posts/CJmPJHkrRdyeoA5Bu/mapping-somerville-school-catchments",
