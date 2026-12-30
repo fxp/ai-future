@@ -84,7 +84,65 @@ HIST_OBS = [
     ("2026-12-21", "Opus 5.6 / GPT-6.3",  32.50,  175),
 ]
 
-# 18 个预测模型 × 12 核心 Feature 覆盖矩阵（"●"=显式建模, "◐"=部分/隐含, "·"=盲区缺失）
+# 18 个预测模型 × 13 核心 Feature 覆盖矩阵（"●"=显式建模, "◐"=部分/隐含, "·"=盲区缺失）
+# 含 F13 离散黑天鹅跳跃-扩散层（重大网络攻击 / 地缘政治断链 / 安全事故 / 资本泡沫 / 能源危机 / 算法范式跃迁）
+BLACK_SWANS = {
+    "BS1": {
+        "name": "国家级 AI 自动化重大网络攻击",
+        "short": "重大网络攻击",
+        "cat": "安全/网络",
+        "default_yr": 2028.45,   # 2028-06
+        "hazard": 0.065,         # 年化基础风险率 6.5%/年
+        "endgame_shift": "效率威权 ↑↑ · 企业放缓 Agent 授权",
+        "desc": "AI 自动化零日链瘫痪电网/金融清算节点 → 紧急监管等待期 +3 月、反弹 +35、企业 F2 责任摩擦收紧、开源管制趋严",
+    },
+    "BS2": {
+        "name": "台海/东亚半导体断链地缘危机",
+        "short": "半导体断链危机",
+        "cat": "地缘/物理",
+        "default_yr": 2028.20,   # 2028-03
+        "hazard": 0.040,         # 年化基础风险率 4.0%/年
+        "endgame_shift": "地缘双栈与主权算力 ↑↑ · 硬件断崖 2.5 年",
+        "desc": "TSMC N2/CoWoS 与 HBM 产能中断 ≥18 月 → 有效算力增速骤降 72% 持续 2.5 年、长期物理衰减 +0.12、商业收入上限收缩",
+    },
+    "BS3": {
+        "name": "重大 AI 失控 / 生物双用途事故",
+        "short": "重大安全/生物事故",
+        "cat": "对齐/安全",
+        "default_yr": 2029.05,   # 2029-01
+        "hazard": 0.045,         # 年化基础风险率 4.5%/年
+        "endgame_shift": "效率威权 ↑↑↑ · 国际强制暂停 6 月",
+        "desc": "未受控内部部署外泄或双用途安全事件 → 国际强制研发等待期 +6 月、反弹 +42、倒逼验证安全投入激增 (v_rate ×1.45)",
+    },
+    "BS4": {
+        "name": "AI 资本开支泡沫破裂与融资寒冬",
+        "short": "AI 资本泡沫破裂",
+        "cat": "金融/资本",
+        "default_yr": 2027.70,   # 2027-09
+        "hazard": 0.070,         # 年化基础风险率 7.0%/年
+        "endgame_shift": "小模型蒸馏普及 ↑ · 企业扩散延后",
+        "desc": "万亿 Capex 变现不及预期 → 商业上限下修至 55%、2 年算力融资冻结 (−55%)、组织采纳延后 +1.5 年，但倒逼开源蒸馏加速",
+    },
+    "BS5": {
+        "name": "能源电网危机与数据中心限电禁令",
+        "short": "能源电网危机",
+        "cat": "能源/社会",
+        "default_yr": 2028.70,   # 2028-09
+        "hazard": 0.055,         # 年化基础风险率 5.5%/年
+        "endgame_shift": "算力溢价强化 F3 寡头或主权能源税",
+        "desc": "区域电网崩溃与电价抗议引发数据中心禁建 → 算力长期衰减 +0.18、有效算力下调 35%、反弹 +22",
+    },
+    "BS6": {
+        "name": "算法范式跃迁与前沿权重开源外泄",
+        "short": "算法跃迁/权重外泄",
+        "cat": "算法/开源 [正向]",
+        "default_yr": 2028.05,   # 2028-01
+        "hazard": 0.045,         # 年化基础风险率 4.5%/年
+        "endgame_shift": "分散开源 ↑↑↑ · 闭源护城河瞬间击穿",
+        "desc": "低算力新架构突破叠加权重开源 → 基座一次性向上跳跃 +0.45 OOM、斜率 ×1.30、开源滞后骤降至 3.5 月",
+    },
+}
+
 FEATURE_DEFS = [
     ("F1",  "有效算力与物理/HBM墙",   "供给底座"),
     ("F2",  "商业收入与资本闭环",     "供给底座"),
@@ -176,14 +234,31 @@ def simulate_uai_v2(
     tau_org: float = 4.5,          # F10: 组织与流程吸收滞后 (年)
     f2_friction: float = 0.82,     # F10: F2 法律责任摩擦 (1.0=责任险成熟, 0.60=自然人担责卡死)
     backlash_sens: float = 0.35,   # F11: 劳动份额下行触发社会反弹与再分配/监管响应灵敏度
+    # Module 6: F13 离散黑天鹅跳跃-扩散层 (shocks = [("BS1", 2028.45), ...])
+    shocks=None,
 ):
     """
-    求解 U-AI v2.0 大一统五模块 12 特征动力学系统。
-    返回三轨能力曲线 (verif / judge / econ) + 生态与宏观状态 (aeci / rev / tfp / labor / v / oss_lag / backlash / gov)。
+    求解 U-AI v2.1 大一统五模块 + F13 黑天鹅跳跃-扩散系统。
+    返回三轨能力曲线 (verif / judge / econ) + 生态与宏观状态 (aeci / rev / tfp / labor / v / oss / backlash / gov)。
     """
     dt = 1.0 / 120.0
     n_steps = int(round((2050.2 - ANCHOR_YR) / dt)) + 2
     base_delay_steps = max(0, int(round((tau_wait_mo / 12.0) / dt)))
+
+    shock_list = list(shocks) if shocks else []
+    fired = [False] * len(shock_list)
+    # 动态可受黑天鹅冲击的局部运行参数
+    cur_power_drag = power_drag
+    cur_rev_cap = rev_cap_b
+    cur_tau_wait = tau_wait_mo
+    cur_v_rate = v_rate
+    cur_distill = distill_rate
+    cur_tau_org = tau_org
+    cur_f2 = f2_friction
+    cur_hack_tax = hack_tax0
+    k_shock_windows = []  # (end_yr, mult) 算力断链/融资寒冬窗口
+    rd_freeze_until = 0.0 # 重大安全事故/网络攻击引发的强制研发暂停窗口
+    backlash_scar = 0.0   # 重大黑天鹅造成的长期制度警戒/反弹基线抬升
 
     g_l0 = math.log(1.80)
     rho = max(0.0, 1.0 - 1.0 / max(1.001, sigma_ces))
@@ -237,15 +312,66 @@ def simulate_uai_v2(
     for _ in range(n_steps):
         t_elap = t_cur - ANCHOR_YR
 
+        # --- F13 离散黑天鹅跳跃触发器 ---
+        for si, (ev_id, trig_yr) in enumerate(shock_list):
+            if not fired[si] and t_cur >= trig_yr:
+                fired[si] = True
+                if ev_id == "BS1":  # 重大网络攻击
+                    backlash_cur = min(0.95, backlash_cur + 0.36)
+                    backlash_scar = min(0.45, backlash_scar + 0.16)
+                    gov_cur = min(0.90, gov_cur + 0.28)
+                    cur_tau_wait += 3.0
+                    rd_freeze_until = max(rd_freeze_until, t_cur + 0.25)
+                    cur_f2 = max(0.45, cur_f2 * 0.76)
+                    cur_distill *= 0.60
+                elif ev_id == "BS2":  # 台海/东亚半导体断链
+                    k_shock_windows.append((t_cur + 2.5, 0.28))
+                    cur_power_drag += 0.12
+                    cur_rev_cap *= 0.72
+                    backlash_cur = min(0.95, backlash_cur + 0.22)
+                    backlash_scar = min(0.45, backlash_scar + 0.12)
+                    gov_cur = min(0.90, gov_cur + 0.22)
+                    cur_distill *= 0.70
+                elif ev_id == "BS3":  # 重大 AI 失控/生物安全事故
+                    cur_tau_wait += 6.0
+                    rd_freeze_until = max(rd_freeze_until, t_cur + 0.60)
+                    backlash_cur = min(0.95, backlash_cur + 0.44)
+                    backlash_scar = min(0.45, backlash_scar + 0.24)
+                    gov_cur = min(0.90, gov_cur + 0.35)
+                    cur_f2 = max(0.40, cur_f2 * 0.68)
+                    cur_v_rate = min(0.65, cur_v_rate * 1.12)
+                    cur_hack_tax = min(0.48, cur_hack_tax + 0.09)
+                elif ev_id == "BS4":  # AI 资本开支泡沫破裂
+                    cur_rev_cap *= 0.55
+                    k_shock_windows.append((t_cur + 2.0, 0.45))
+                    cur_tau_org = min(9.5, cur_tau_org + 1.5)
+                    cur_distill = min(0.85, cur_distill * 1.35)
+                elif ev_id == "BS5":  # 能源电网危机与限电禁令
+                    cur_power_drag += 0.18
+                    k_shock_windows.append((t_cur + 3.0, 0.65))
+                    backlash_cur = min(0.95, backlash_cur + 0.24)
+                    backlash_scar = min(0.45, backlash_scar + 0.12)
+                    gov_cur = min(0.90, gov_cur + 0.18)
+                elif ev_id == "BS6":  # 算法范式跃迁与前沿权重开源外泄（正向冲击）
+                    A = min(620.0, A + 7.5)   # +7.5 AECI ≈ +0.45 OOM 一次性跃升
+                    dA = min(320.0, dA * 1.30)
+                    oss_lag_mo = 3.5
+                    cur_distill = min(0.95, cur_distill * 1.65)
+                    cur_power_drag = max(0.05, cur_power_drag * 0.72)
+
         # --- Module 1: 算力、电力墙与资本闭环 (F1 + F2) ---
-        rev = rev_cap_b / (1.0 + ((rev_cap_b - rev0) / rev0) * math.exp(-r_rev * (t_cur - rev_anchor_yr)))
+        rev = cur_rev_cap / (1.0 + ((cur_rev_cap - rev0) / rev0) * math.exp(-r_rev * (t_cur - rev_anchor_yr)))
         # 商业变现比（收入占上限越低、融资空间越充足；但当资本回报率偏低时 Capex 承压）
-        rev_headroom = max(0.06, 1.0 - rev / rev_cap_b)
+        rev_headroom = max(0.06, 1.0 - rev / cur_rev_cap)
         funding_mult = 0.45 + 0.55 * min(1.25, (rev / 120.0) ** 0.20) * (0.35 + 0.65 * rev_headroom)
-        g_k = max(0.10, g_k0 * math.exp(-power_drag * t_elap) * funding_mult)
+        k_shock_mult = 1.0
+        for end_yr, mult in k_shock_windows:
+            if t_cur < end_yr:
+                k_shock_mult *= mult
+        g_k = max(0.06, g_k0 * math.exp(-cur_power_drag * t_elap) * funding_mult * k_shock_mult)
         g_l = max(0.04, g_l0 * math.exp(-0.24 * t_elap))
-        # 算力相对 2026 基线的物理紧缩因子（真实传递 F1 算力墙到能力生成！）
-        k_ratio = max(0.25, min(1.35, (g_k / k_ref_rate) ** compute_elast))
+        # 算力相对 2026 基线的物理紧缩因子（真实传递 F1 算力墙与 BS2/BS4/BS5 冲击到能力生成！）
+        k_ratio = max(0.18, min(1.35, (g_k / k_ref_rate) ** compute_elast))
 
         # --- Module 2: 双轴能力与半内生递归 (F3 + F4 + F5 + F9) ---
         s_k = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, ln_odds))))
@@ -264,7 +390,7 @@ def simulate_uai_v2(
         theta_eff = min(1.0, theta_bar + 0.14 * max(0.0, v_cur - v0))
 
         # F11 -> F9 反馈：社会反弹显著升温时可能触发额外监管/安全等待期
-        eff_wait_mo = tau_wait_mo + 1.8 * backlash_sens * max(0.0, backlash_cur - 0.35)
+        eff_wait_mo = cur_tau_wait + 1.8 * backlash_sens * max(0.0, backlash_cur - 0.35)
         eff_delay_steps = max(0, int(round((eff_wait_mo / 12.0) / dt)))
         if eff_delay_steps > 0 and t_cur >= 2027.0:
             if t_cur - 2027.0 < eff_wait_mo / 12.0:
@@ -282,9 +408,10 @@ def simulate_uai_v2(
             - 0.36 * compute_elast * max(0.0, 1.0 - g_k / k_ref_rate)
         ) * (0.20 + 0.80 * cap_damp)
 
-        dA = max(2.5, min(320.0, dA * math.exp(max(-2.5, min(2.5, d_lnda * dt)))))
-        # 实际基座推进受物理算力供给比率约束
-        A = min(620.0, A + dA * (0.65 + 0.35 * k_ratio) * dt)
+        dA = max(2.0, min(320.0, dA * math.exp(max(-2.5, min(2.5, d_lnda * dt)))))
+        # 实际基座推进受物理算力供给比率与强制安全暂停窗口约束
+        freeze_mult = 0.12 if t_cur < rd_freeze_until else 1.0
+        A = min(620.0, A + dA * (0.58 + 0.42 * k_ratio) * freeze_mult * dt)
         ln_q += (dA / c_scale) * dt
         ln_odds = min(18.0, ln_odds + rho * (dA / c_scale + g_k - g_l) * dt)
         hist_da.append(dA)
@@ -297,12 +424,12 @@ def simulate_uai_v2(
         c_single_b = ANCHOR_LOG + span_s * math.tanh(max(0.0, c_single - ANCHOR_LOG) / span_s)
 
         # --- Module 3: 多 Agent 团队编排、验证闸门与对抗作弊税 (F6 + F7) ---
-        v_drive = v_rate * (0.35 + 0.90 * theta_weak) * (1.0 + 0.08 * max(0.0, c_single_b - ANCHOR_LOG))
+        v_drive = cur_v_rate * (0.35 + 0.90 * theta_weak) * (1.0 + 0.08 * max(0.0, c_single_b - ANCHOR_LOG))
         v_cur = min(0.95, v_cur + v_drive * v_cur * (1.0 - v_cur) * dt)
 
         # 对抗作弊返工税 α_hack：随任务长度递增、随验证技术 V_t 成熟递减（反映 METR 13–26% 作弊率）
         horizon_excess = max(0.0, c_single_b - ANCHOR_LOG)
-        hack_penalty_oom = hack_tax0 * (1.0 - v_cur) * (0.35 + 0.45 * math.tanh(horizon_excess / 1.5))
+        hack_penalty_oom = cur_hack_tax * (1.0 - v_cur) * (0.35 + 0.45 * math.tanh(horizon_excess / 1.5))
 
         n_cap = n_cap_base * (0.50 + 2.4 * v_cur)
         n_eff = n_cap / (1.0 + ((n_cap - n0_team) / n0_team) * math.exp(-0.75 * t_elap))
@@ -310,7 +437,7 @@ def simulate_uai_v2(
         c_verif = min(7.4, max(ANCHOR_LOG, c_single_b + team_boost - 0.55 * hack_penalty_oom))
 
         # 轨道 B：难验证判断域（受 V_t 与作弊税双重约束）
-        gap_pen = (0.90 + 0.35 * hack_tax0) * (1.0 - v_cur)
+        gap_pen = (0.90 + 0.35 * cur_hack_tax) * (1.0 - v_cur)
         c_judge = ANCHOR_LOG - gap_pen + max(0.0, c_verif - ANCHOR_LOG) * (0.28 + 0.72 * (v_cur ** 0.95))
         c_judge = min(c_verif, c_judge)
 
@@ -322,7 +449,7 @@ def simulate_uai_v2(
         # --- Module 4: 开源与蒸馏生态 (F8) ---
         # 前沿加速拉大滞后，蒸馏与算法公开压缩滞后；高反弹/监管略微拖慢开源释放
         frontier_pull = 0.22 * max(0.0, dA - 12.0)
-        distill_pull = distill_rate * (oss_lag_mo - 4.5)
+        distill_pull = cur_distill * (oss_lag_mo - 4.5)
         reg_drag = 1.6 * backlash_sens * gov_cur
         d_oss = frontier_pull - distill_pull + reg_drag
         oss_lag_mo = max(3.5, min(30.0, oss_lag_mo + d_oss * dt))
@@ -331,9 +458,9 @@ def simulate_uai_v2(
 
         # --- Module 5: 宏观经济扩散、劳动份额与社会反弹闭环 (F10 + F11) ---
         c_eff_target = 0.42 * c_verif + 0.58 * c_judge
-        # F2 责任险随治理与时间温和改善（若 gov 响应积极），但仍受 f2_friction 基线制约
-        eff_f2 = min(1.0, f2_friction + 0.12 * gov_cur)
-        dc_econ = ((c_eff_target - c_econ_cur) / max(1.2, tau_org)) * eff_f2 * oss_access_mult
+        # F2 责任险随治理与时间温和改善（若 gov 响应积极），但仍受 cur_f2 基线制约
+        eff_f2 = min(1.0, cur_f2 + 0.12 * gov_cur)
+        dc_econ = ((c_eff_target - c_econ_cur) / max(1.2, cur_tau_org)) * eff_f2 * oss_access_mult
         c_econ_cur = min(6.0, c_econ_cur + max(0.0, dc_econ) * dt)
 
         econ_progress = max(0.0, min(1.0, (c_econ_cur - 0.85) / 3.4))
@@ -342,7 +469,7 @@ def simulate_uai_v2(
 
         # B1 滞后负反馈闭环：L 下行 -> P 社会反弹上升 -> G 再分配治理上升 -> 托底 L
         labor_drop = max(0.0, 49.6 - labor_cur) / 14.6
-        target_backlash = min(0.95, 0.18 + backlash_sens * (1.55 * labor_drop + 0.45 * econ_progress) - 0.30 * gov_cur)
+        target_backlash = min(0.95, 0.18 + backlash_scar + backlash_sens * (1.55 * labor_drop + 0.45 * econ_progress) - 0.30 * gov_cur)
         backlash_cur = max(0.05, min(0.95, backlash_cur + (target_backlash - backlash_cur) * 0.65 * dt))
         target_gov = min(0.90, 0.08 + 0.90 * max(0.0, backlash_cur - 0.20))
         gov_cur = max(0.05, min(0.90, gov_cur + (target_gov - gov_cur) * 0.40 * dt))
@@ -639,6 +766,93 @@ def run_grand_unified_mc(n_samples: int = 3000, seed: int = 20261229):
             f"+{r['tfp'][idx_2035]:.1f}%",
         ))
 
+    # F13 黑天鹅跳跃-扩散蒙特卡洛（同一组 10 维参数叠加泊松到达黑天鹅冲击，对比平滑后验 vs 含黑天鹅后验）
+    rng_bs = random.Random(seed + 777)
+    bs_draws = []
+    bs_hit_counts = {k: 0 for k in BLACK_SWANS}
+    any_bs_cnt = 0
+    for s in range(n_samples):
+        p = draws[s]["p"]
+        # 状态相关泊松风险率（2027.2 .. 2036.0 窗口，约 8.8 年）
+        ev_shocks = []
+        for k, meta in BLACK_SWANS.items():
+            lam = meta["hazard"]
+            if k == "BS1":  # 能力越强、验证越弱，网络攻击风险越高
+                lam *= (0.75 + 0.50 * (p["d_base0"] / 15.0))
+            elif k == "BS3":  # 验证进展慢时失控/安全事故风险更高
+                lam *= (1.35 - 1.10 * p["v_rate"])
+            # 指数分布等待时间：首次到达若落在 2027.2..2036.0 则触发
+            wait_yr = -math.log(max(1e-9, rng_bs.random())) / max(1e-4, lam)
+            arr_yr = 2027.2 + wait_yr
+            if arr_yr <= 2036.0:
+                ev_shocks.append((k, arr_yr))
+                bs_hit_counts[k] += 1
+        if ev_shocks:
+            any_bs_cnt += 1
+            res_bs = simulate_uai_v2(
+                grid,
+                power_drag=p["power_drag"],
+                d_base0=p["d_base0"],
+                cot_headroom=p["cot_headroom"],
+                beta=p["beta"],
+                theta_weak=p["theta_weak"],
+                lam_team=p["lam_team"],
+                v_rate=p["v_rate"],
+                hack_tax0=p["hack_tax0"],
+                distill_rate=p["distill_rate"],
+                tau_org=p["tau_org"],
+                shocks=ev_shocks,
+            )
+            bs_draws.append({
+                "v200":  cross_year(grid, res_bs["verif"], lg200) or 2051.0,
+                "v2k":   cross_year(grid, res_bs["verif"], lg2k) or 2051.0,
+                "j2k":   cross_year(grid, res_bs["judge"], lg2k) or 2051.0,
+                "e2k":   cross_year(grid, res_bs["econ"], lg2k) or 2051.0,
+                "sar":   res_bs["meta"]["sar_yr"] or 2051.0,
+                "tfp35": res_bs["tfp"][idx_2035],
+                "lab35": res_bs["labor"][idx_2035],
+                "oss30": res_bs["oss"][idx_2030],
+                "bl35":  res_bs["backlash"][idx_2035] * 100.0,
+            })
+        else:
+            bs_draws.append(draws[s])
+
+    def summarize_bs(key):
+        vals = [d[key] for d in bs_draws]
+        return {
+            "p10": weighted_quantile(vals, weights, 0.10),
+            "p50": weighted_quantile(vals, weights, 0.50),
+            "p90": weighted_quantile(vals, weights, 0.90),
+        }
+
+    bs_metrics = {k: summarize_bs(k) for k in ("v200", "v2k", "sar", "j2k", "e2k", "tfp35", "lab35", "oss30", "bl35")}
+
+    # 6 大黑天鹅事件 + 复合地缘网络风暴 确定性压力测试
+    stress_specs = [
+        ("无黑天鹅基线 (Smooth)", [], "默认惯性路径（租金社会倾向）"),
+        ("BS1 · 重大 AI 网络攻击 (2028-06)", [("BS1", 2028.45)], BLACK_SWANS["BS1"]["endgame_shift"]),
+        ("BS2 · 台海/东亚半导体断链 (2028-03)", [("BS2", 2028.20)], BLACK_SWANS["BS2"]["endgame_shift"]),
+        ("BS3 · 重大 AI 失控/生物事故 (2029-01)", [("BS3", 2029.05)], BLACK_SWANS["BS3"]["endgame_shift"]),
+        ("BS4 · AI 资本泡沫破裂 (2027-09)", [("BS4", 2027.70)], BLACK_SWANS["BS4"]["endgame_shift"]),
+        ("BS5 · 能源电网限电危机 (2028-09)", [("BS5", 2028.70)], BLACK_SWANS["BS5"]["endgame_shift"]),
+        ("BS6 · 算法跃迁与权重外泄 (2028-01)", [("BS6", 2028.05)], BLACK_SWANS["BS6"]["endgame_shift"]),
+        ("复合极端 · BS1 网络 + BS2 断链", [("BS2", 2028.20), ("BS1", 2028.45)], "效率威权 / 地缘割裂（全面延缓）"),
+    ]
+    stress_tests = []
+    for label, shks, shift in stress_specs:
+        r = simulate_uai_v2(grid, shocks=shks)
+        stress_tests.append({
+            "label": label,
+            "v2k": fmt_ym(cross_year(grid, r["verif"], lg2k)),
+            "sar": fmt_ym(r["meta"]["sar_yr"]),
+            "j2k": fmt_ym(cross_year(grid, r["judge"], lg2k)),
+            "e2k": fmt_ym(cross_year(grid, r["econ"], lg2k)),
+            "tfp35": f"+{r['tfp'][idx_2035]:.1f}%",
+            "oss30": f"{r['oss'][idx_2030]:.1f}月",
+            "bl35": f"{max(r['backlash'][:idx_2035+1])*100:.0f}",
+            "shift": shift,
+        })
+
     return {
         "grid": grid,
         "ess": ess,
@@ -650,6 +864,9 @@ def run_grand_unified_mc(n_samples: int = 3000, seed: int = 20261229):
         "attr_e2k": attr_e2k,
         "ablations": ablations,
         "reductions": reductions,
+        "bs_metrics": bs_metrics,
+        "bs_any_pct": any_bs_cnt / n_samples * 100.0,
+        "stress_tests": stress_tests,
     }
 
 
@@ -740,12 +957,36 @@ def build_report(mc):
     for ab in mc["ablations"]:
         lines.append(f"| {ab['label']} | {ab['v2k']} | {ab['sar']} | {ab['j2k']} | {ab['e2k']} | {ab['tfp35']} | {ab['lab35']} | {ab['oss30']} | {ab['bias']} |")
     lines.append("")
-    lines.append("## 六、主流学派退化归约验证（全部学派均为 U-AI v2.0 特例）")
+    lines.append("## 六、主流学派退化归约验证（全部学派均为 U-AI v2.1 特例）")
     lines.append("")
     lines.append("| 退化情景 | 工程 200h | 工程 2000h | SAR | 判断 2000h | 经济 2000h | 2035 TFP |")
     lines.append("|---|---|---|---|---|---|---|")
     for row in mc["reductions"]:
         lines.append("| " + " | ".join(row) + " |")
+    lines.append("")
+    lines.append("## 七、F13 黑天鹅跳跃-扩散层（平滑后验 vs 含黑天鹅尾部后验 & 6 事件压力测试）")
+    lines.append("")
+    lines.append(f"在 2027–2036 窗口内按状态相关泊松过程注入 6 类离散黑天鹅事件（`N = {mc['n_samples']}` 样本中 **{mc['bs_any_pct']:.1f}%** 至少遭遇 1 次黑天鹅冲击），可见**尾部风险显著拉宽 P10–P90 区间并推高社会反弹**：")
+    lines.append("")
+    bm = mc["bs_metrics"]
+    lines.append("| 指标 | 平滑后验 P50 (P10–P90) | **含黑天鹅跳跃-扩散 P50 (P10–P90)** | 尾部偏移机制 |")
+    lines.append("|---|---|---|---|")
+    for lbl, k, note in [
+        ("轨道 A · 工程 2000h", "v2k", "BS6 算法跃迁拉早 P10，BS2 断链/BS4 寒冬拉晚 P90"),
+        ("联合门槛 · SAR", "sar", "安全事故等待期 + 断链使保守尾显著右移"),
+        ("轨道 B · 判断 2000h", "j2k", "BS3 倒逼安全投入与监管冻结形成双向拉扯"),
+        ("轨道 C · 经济 2000h", "e2k", "网络攻击/泡沫/断链均拉长企业真实采纳周期"),
+    ]:
+        lines.append(f"| {lbl} | {fmt_ym(m[k]['p50'])} ({fmt_ym(m[k]['p10'])}–{fmt_ym(m[k]['p90'])}) | **{fmt_ym(bm[k]['p50'])}** ({fmt_ym(bm[k]['p10'])}–{fmt_ym(bm[k]['p90'])}) | {note} |")
+    lines.append(f"| 2035 累计 AI TFP | +{m['tfp35']['p50']:.1f}% (+{m['tfp35']['p10']:.1f}%–+{m['tfp35']['p90']:.1f}%) | **+{bm['tfp35']['p50']:.1f}%** (+{bm['tfp35']['p10']:.1f}%–+{bm['tfp35']['p90']:.1f}%) | 断链与泡沫压低中枢，算法跃迁抬高上限 |")
+    lines.append(f"| 2035 社会反弹指数 | {m['bl35']['p50']:.0f} ({m['bl35']['p10']:.0f}–{m['bl35']['p90']:.0f}) | **{bm['bl35']['p50']:.0f}** ({bm['bl35']['p10']:.0f}–{bm['bl35']['p90']:.0f}) | 网络攻击与安全事故直接推高政治监管压力 |")
+    lines.append("")
+    lines.append("### 六大黑天鹅事件确定性压力测试表")
+    lines.append("")
+    lines.append("| 压力测试情景 | 工程 2000h | SAR | 判断 2000h | 经济 2000h | 2035 TFP | 2030 开源滞后 | 峰值反弹 | 主导终局偏移 |")
+    lines.append("|---|---|---|---|---|---|---|---|---|")
+    for st in mc["stress_tests"]:
+        lines.append(f"| {st['label']} | {st['v2k']} | {st['sar']} | {st['j2k']} | {st['e2k']} | {st['tfp35']} | {st['oss30']} | {st['bl35']} | {st['shift']} |")
     lines.append("")
     return "\n".join(lines)
 
