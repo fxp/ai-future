@@ -1,6 +1,6 @@
 {
   "firstRun": true,
-  "lastRun": "2026-12-28T00:50:59.676Z",
+  "lastRun": "2026-12-30T00:31:50.673Z",
   "seen": {
     "metr_links": [
       "https://metr.org/blog/2026-12-22-anthropic-control-assessment/",
@@ -35,6 +35,16 @@
       "/gradient-updates/is-a-compute-crunch-coming"
     ],
     "lesswrong_links": [
+      "https://www.lesswrong.com/posts/P47eHEA4mQBvSsYbp/china-in-the-last-normal-year",
+      "https://www.lesswrong.com/posts/BxwnwgFxAdxewGPam/open-weights-game-theory-as-stepping-stone-for-alignment",
+      "https://www.lesswrong.com/posts/E5m8tjvreoZCJt5wK/linkpost-bengio-if-you-prioritize-safety-leave-frontier-ai",
+      "https://www.lesswrong.com/posts/JexFtbSdwximZexnJ/loebian-descent-an-algorithm-for-udt-that-doesn-t-need-to",
+      "https://www.lesswrong.com/posts/CwGdwXboNzeLwkiAj/tips-for-using-ai-matchmakers",
+      "https://www.lesswrong.com/posts/dadqwmM8FKmbkQHDs/monthly-roundup-49-december-2026",
+      "https://www.lesswrong.com/posts/JMuB23qxAYtmgNE6F/learning-when-a-neuron-fires",
+      "https://www.lesswrong.com/posts/YcwjTi59e8892MJWG/we-should-expect-domestication",
+      "https://www.lesswrong.com/posts/5fsK2ZgdYiFucWEco/against-safety-case-based-pacing",
+      "https://www.lesswrong.com/posts/iuJ94cbqksohNSvba/localizing-emergent-misalignment-in-qwen2-5-7b-instruct",
       "https://www.lesswrong.com/posts/QfWsiQWnn3b4KFsJe/a-fishy-gamble-llm-agents-do-as-their-fellows-say-not-as",
       "https://www.lesswrong.com/posts/5GziPfX7iNyipodsk/investigating-how-loras-make-an-llm-better-at-arithmetic-how",
       "https://www.lesswrong.com/posts/rD6re7EEqEoKqPf92/expected-utility-maximisation-for-halfer-copies",
@@ -157,6 +167,7 @@
       "https://importai.substack.com/p/import-ai-484-semi-autonomous-ai"
     ],
     "act_links": [
+      "https://www.astralcodexten.com/p/open-thread-466",
       "https://www.astralcodexten.com/p/what-child-is-this",
       "https://www.astralcodexten.com/p/the-hard-problem-of-consciousness",
       "https://www.astralcodexten.com/p/the-terrible-two",
