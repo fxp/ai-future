@@ -1,6 +1,6 @@
 {
   "firstRun": true,
-  "lastRun": "2026-12-30T00:31:50.673Z",
+  "lastRun": "2026-12-31T00:30:38.034Z",
   "seen": {
     "metr_links": [
       "https://metr.org/blog/2026-12-22-anthropic-control-assessment/",
@@ -35,6 +35,16 @@
       "/gradient-updates/is-a-compute-crunch-coming"
     ],
     "lesswrong_links": [
+      "https://www.lesswrong.com/posts/sE2jPJXDBzFppEyNz/resurrection-of-lessonline-2026",
+      "https://www.lesswrong.com/posts/gTZNCjtGdwtZBXNpX/solving-the-alignment-problem-with-scott-alexander-s-weird",
+      "https://www.lesswrong.com/posts/GLEqG7zPDjx9yp9Hj/fixing-mandolin-impedance-with-eq",
+      "https://www.lesswrong.com/posts/3LqwiXHuZohBQXicN/community-norms-police-leadership-and-abuse-reporting",
+      "https://www.lesswrong.com/posts/vjAGA3kY4mYEn6n2w/hpmor-illustrated-audiobook",
+      "https://www.lesswrong.com/posts/7LfhXy7YKpsNeTL6R/telling-llms-what-their-episode-is-for-reduces-reward",
+      "https://www.lesswrong.com/posts/zN7mkdFg8uTGa8dqv/be-prepared-for-warning-shots",
+      "https://www.lesswrong.com/posts/Hx83RWiEdsBwRjpDG/lora-cramming-you-can-hide-100-behaviours-in-one-lora-at",
+      "https://www.lesswrong.com/posts/RDN6mENfu6CxMLq2K/the-collective-theory-of-change-of-ai-safety-1",
+      "https://www.lesswrong.com/posts/sd3AbPxdAaJYyQawv/anthropic-and-alignment",
       "https://www.lesswrong.com/posts/P47eHEA4mQBvSsYbp/china-in-the-last-normal-year",
       "https://www.lesswrong.com/posts/BxwnwgFxAdxewGPam/open-weights-game-theory-as-stepping-stone-for-alignment",
       "https://www.lesswrong.com/posts/E5m8tjvreoZCJt5wK/linkpost-bengio-if-you-prioritize-safety-leave-frontier-ai",
