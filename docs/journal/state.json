@@ -1,6 +1,6 @@
 {
   "firstRun": true,
-  "lastRun": "2026-12-31T00:30:38.034Z",
+  "lastRun": "2027-01-01T00:30:31.060Z",
   "seen": {
     "metr_links": [
       "https://metr.org/blog/2026-12-22-anthropic-control-assessment/",
@@ -35,6 +35,16 @@
       "/gradient-updates/is-a-compute-crunch-coming"
     ],
     "lesswrong_links": [
+      "https://www.lesswrong.com/posts/7bhtQEHZQDdi7ovap/membrane-venova-failures",
+      "https://www.lesswrong.com/posts/HKkot7Jeqh7Bnnt69/red-teaming-reasoning-monitors-by-compressing-hidden",
+      "https://www.lesswrong.com/posts/skwgZuzBDndpctb7G/ai-2026-foreword-and-an-interactive-ai-progress-infographic",
+      "https://www.lesswrong.com/posts/o7WxD5kmHEYwpxrqL/ai-governance-on-short-timelines-a-survey-of-our-options",
+      "https://www.lesswrong.com/posts/uh69LQBpnfEMuxnzc/predictions-for-2027",
+      "https://www.lesswrong.com/posts/9tjCe6KaNbzgeKYY8/ai-201-deepmind-hacked",
+      "https://www.lesswrong.com/posts/Jw3vLiDugMEk7cmcw/attention-matrices-are-not-black-boxes",
+      "https://www.lesswrong.com/posts/Jg2eRsEqSML3rdXCp/the-modulation-lens",
+      "https://www.lesswrong.com/posts/3YpwxujY8wJmrtRgo/newer-claude-seems-more-willing-to-implement-user-tracking",
+      "https://www.lesswrong.com/posts/zDqYwkLYbT8gG9Qzg/my-2027-bingo-card",
       "https://www.lesswrong.com/posts/sE2jPJXDBzFppEyNz/resurrection-of-lessonline-2026",
       "https://www.lesswrong.com/posts/gTZNCjtGdwtZBXNpX/solving-the-alignment-problem-with-scott-alexander-s-weird",
       "https://www.lesswrong.com/posts/GLEqG7zPDjx9yp9Hj/fixing-mandolin-impedance-with-eq",
@@ -177,6 +187,7 @@
       "https://importai.substack.com/p/import-ai-484-semi-autonomous-ai"
     ],
     "act_links": [
+      "https://www.astralcodexten.com/p/vox-populi-68-vox-dei",
       "https://www.astralcodexten.com/p/open-thread-466",
       "https://www.astralcodexten.com/p/what-child-is-this",
       "https://www.astralcodexten.com/p/the-hard-problem-of-consciousness",
